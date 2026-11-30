@@ -80,7 +80,7 @@ Opponents: `random`, `greedy`, `level1`, `level2`, `human`, or a path to any bot
 
 Playing a few games under other rules (`--variant`) is a quick way to check your bot doesn't hard-code chess rules.
 
-## 5. Submitting (⚠️ only ONE submission per team)
+## 5. Submitting 
 
 ```bash
 python make_submission.py
