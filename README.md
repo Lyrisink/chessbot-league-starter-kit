@@ -1,0 +1,141 @@
+# ♞ Chessbot League 2026: Starter Kit
+
+**Quant Club, IIT Bombay.** Build an AI that plays chess, then adapt it to a game it has never seen.
+
+This kit has everything you need to build, test and submit your bot. It uses **the same referee as the official arena**, so if your bot works here, it works there.
+
+📄 **Problem statement:** [link] · 📝 **Submission form:** [link] · 💬 **Doubts:** [community link]
+
+---
+
+## 1. Setup (2 minutes)
+
+You need **Python 3.10 or newer**. The arena runs 3.11.
+
+```bash
+git clone <this repo's URL>
+cd chessbot-league-starter-kit
+
+python -m venv venv
+# Windows:      venv\Scripts\activate
+# Mac / Linux:  source venv/bin/activate
+
+pip install -r requirements.txt
+python play_local.py
+```
+
+If you see games being played, you're ready.
+
+## 2. What's in the kit
+
+```
+my_bot/
+  bot.py            <- YOUR BOT. Edit this (plus any helper files you add here)
+  README.md         <- describe your approach (required)
+examples/
+  random_bot.py     plays random legal moves
+  greedy_bot.py     looks one move ahead -- read this first
+house_bots/
+  level1.py         house bot level 1 (Pawn)
+  level2.py         house bot level 2 (Knight). Levels 3 and 4 are secret.
+play_local.py       play games: your bot vs anything, or vs you
+validate.py         checks your submission exactly like the arena will
+make_submission.py  builds submission.zip correctly + validates it
+core/               the referee (same code as the arena; no need to edit)
+  variants.py       rule variants (the finals' rule change will be added here)
+```
+
+## 3. Writing your bot
+
+Everything happens in **`my_bot/bot.py`**:
+
+```python
+import chess
+
+def get_move(board: chess.Board, time_limit: float) -> chess.Move:
+    # board: the current position (your turn), with the full move history
+    # time_limit: seconds you have for THIS move
+    return best_move   # must be one of board.legal_moves
+```
+
+- You get a fresh `board` every move, so it's safe to `push()`/`pop()` on it.
+- Global variables persist **between moves of one game**, not between games.
+- Put helper code in more files inside `my_bot/` and import them normally (`from evaluation import score`).
+- Use python-chess for the rules: `board.legal_moves`, `board.push(m)`, `board.pop()`, `board.is_checkmate()`, `board.is_game_over()`. **Never hard-code chess rules.** Later rounds may change them.
+
+## 4. Testing
+
+```bash
+python play_local.py                          # vs house level 1, 4 games
+python play_local.py --vs level2 --games 10   # vs house level 2
+python play_local.py --vs greedy --show       # print every move
+python play_local.py --vs human               # play against your bot yourself
+python play_local.py --vs level2 --pgn g.pgn  # save games (replay at lichess.org/paste)
+python play_local.py --time 1.0               # Round 2 time limit
+python play_local.py --variant threecheck     # play under different rules
+python play_local.py --list-variants          # which rule variants exist
+```
+
+Opponents: `random`, `greedy`, `level1`, `level2`, `human`, or a path to any bot file.
+
+Playing a few games under other rules (`--variant`) is a quick way to check your bot doesn't hard-code chess rules.
+
+## 5. Submitting (⚠️ only ONE submission per team)
+
+```bash
+python make_submission.py
+```
+
+This zips the **contents** of `my_bot/` into `submission.zip` and runs the validator on it. If it says **PASSED**, upload `submission.zip` on the Google Form. Only **one** team member submits, and **a submission can't be edited or replaced.**
+
+To validate a zip you built yourself: `python validate.py your.zip`
+
+### Finals (top 8 only)
+Finalists receive the rule change together with an updated `core/variants.py`. Replace the kit's `core/variants.py` with it (pull the kit again, or copy the file in), then test and build your adapted bot under the new rules. `NAME` stands for the variant name you are given:
+
+```bash
+python play_local.py --variant NAME --time 2.0
+python make_submission.py --round 3 --variant NAME   # builds submission.zip and validates it at 2 s/move under the new rules
+```
+
+Upload it on the **finals form**. As with the main form, only your team's first finals submission counts. If you don't resubmit, your original bot plays the finals.
+
+## 6. Rules in short
+
+| | |
+|---|---|
+| Game | **Chess960** (Fischer Random): back-rank pieces are shuffled each game |
+| Time | Round 1: **0.5 s/move** · Round 2: 1 s · Round 3: 2 s (+50 ms tolerance) |
+| Compute | 1 CPU core, 256 MB RAM, no network |
+| Libraries | Python standard library, `chess`, `numpy` |
+| Size | ≤ 2 MB zip; files: `.py .md .txt .json .csv .npy .npz` |
+| Instant loss | illegal move, timeout, crash, returning anything but a legal `chess.Move` |
+| Draws | stalemate, threefold repetition, 50-move rule, insufficient material, 300 plies |
+| Banned | other engines (Stockfish, Sunfish, ...), opening books, tablebases, threads/processes, network, `exec`/`eval` |
+
+**Rounds:** (1) 8 games vs house bot levels 1–4, top 16 advance → (2) round robin among the 16, top 8 advance → (3) **a surprise rule change** is revealed to the top 8; adapt your bot in 24 hours; final round robin.
+
+Every submission is checked for code similarity against all other teams and against public engines.
+
+## 7. How to get better (a roadmap)
+
+1. **Read `examples/greedy_bot.py`.** Understand push → evaluate → pop.
+2. **Minimax / negamax:** look 2–3 moves ahead, assuming the opponent plays well.
+3. **Alpha-beta pruning:** the same result as minimax, much faster.
+4. **Better evaluation:** piece-square tables, king safety, pawn structure, mobility.
+5. **Move ordering:** try captures first (MVV-LVA) so alpha-beta prunes more.
+6. **Quiescence search:** keep searching captures at the leaves, so the bot stops blundering pieces.
+7. **Iterative deepening:** search depth 1, 2, 3, ... until time runs out, always keeping the best move so far.
+8. **Transposition table:** remember positions you've already searched.
+
+Resources: [python-chess docs](https://python-chess.readthedocs.io) · [Chess Programming Wiki](https://www.chessprogramming.org) (start with *Minimax*, *Alpha-Beta*, *Evaluation*, *Quiescence Search*)
+
+## 8. FAQ
+
+**My bot is fast on my laptop. Will it time out in the arena?** The arena laptop may be slower than yours. Stop thinking at about 70–80% of `time_limit` and always keep a "best move so far".
+
+**Can I print debug output?** Yes. Prints are shown in your terminal and never interfere with the game.
+
+**Can I use AI tools?** [policy TBD by organisers]. Either way, describe your approach in `my_bot/README.md`.
+
+**Something's broken in the kit?** Ask on [community link].
