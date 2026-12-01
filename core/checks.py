@@ -56,6 +56,10 @@ def scan(root):
                 if node.level == 0 and node.module:
                     _check_module(node.module, rel, node.lineno, own, errors)
                     top = node.module.split(".")[0]
+                    for a in node.names:            # from chess import engine
+                        if f"{node.module}.{a.name}" in config.BANNED_SUBMODULES:
+                            errors.append(f"{rel}:{node.lineno}: '{node.module}.{a.name}' is not allowed "
+                                          f"(no outside engines)")
                     for a in node.names:
                         if a.name in config.BANNED_CALLS.get(top, ()):
                             errors.append(f"{rel}:{node.lineno}: '{top}.{a.name}' is not allowed")
@@ -73,6 +77,9 @@ def scan(root):
 def _check_module(name, rel, line, own, errors):
     top = name.split(".")[0]
     if top in own:
+        return
+    if any(name == b or name.startswith(b + ".") for b in config.BANNED_SUBMODULES) and top not in own:
+        errors.append(f"{rel}:{line}: 'import {name}' is not allowed (no outside engines)")
         return
     if top in config.BANNED_MODULES:
         errors.append(f"{rel}:{line}: 'import {name}' is not allowed")

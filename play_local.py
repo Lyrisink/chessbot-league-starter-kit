@@ -13,11 +13,13 @@ Examples
   python play_local.py --vs level1 --pgn games.pgn  # save the games
   python play_local.py --variant threecheck         # play under changed rules (finals practice)
   python play_local.py --list-variants              # which rule variants exist
+  python play_local.py --vs stockfish1500           # practise vs Stockfish (needs Stockfish installed)
 
 Opponents: random, greedy, level1, level2, human, or a path to any bot (.py file or folder).
 """
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -35,6 +37,12 @@ NAMED = {
     "greedy": KIT / "examples" / "greedy_bot.py",
     "level1": KIT / "house_bots" / "level1.py",
     "level2": KIT / "house_bots" / "level2.py",
+    # Practice only (needs Stockfish installed; engines are NOT allowed in submissions):
+    "stockfish-skill0": KIT / "practice" / "stockfish_skill0.py",
+    "stockfish1320": KIT / "practice" / "stockfish1320.py",
+    "stockfish1500": KIT / "practice" / "stockfish1500.py",
+    "stockfish2100": KIT / "practice" / "stockfish2100.py",
+    "stockfish2800": KIT / "practice" / "stockfish2800.py",
 }
 
 
@@ -48,7 +56,8 @@ def make_player(spec, name=None):
 def main():
     ap = argparse.ArgumentParser(description="Play local Chess960 games with the official referee.")
     ap.add_argument("--me", default=str(KIT / "my_bot"), help="your bot: folder with bot.py, or a .py file (default: my_bot)")
-    ap.add_argument("--vs", default="level1", help="opponent: random, greedy, level1, level2, human, or a path")
+    ap.add_argument("--vs", default="level1", help="opponent: random, greedy, level1, level2, human, stockfish-skill0, stockfish1320, "
+                         "stockfish1500, stockfish2100, stockfish2800, or a path")
     ap.add_argument("--games", type=int, default=4, help="number of games; colours alternate (default 4)")
     ap.add_argument("--time", type=float, default=config.DEFAULT_TIME_PER_MOVE, help="seconds per move (default 0.5 = Round 1)")
     ap.add_argument("--seed", type=int, default=None, help="seed for the Chess960 positions (default: random)")
@@ -57,6 +66,7 @@ def main():
     ap.add_argument("--pgn", help="save all games to this PGN file")
     ap.add_argument("--variant", default="standard", help="rule variant, e.g. threecheck (see --list-variants)")
     ap.add_argument("--list-variants", action="store_true", help="list the rule variants and exit")
+    ap.add_argument("--stockfish", help="path to the Stockfish program, if it isn't found automatically")
     args = ap.parse_args()
 
     if args.list_variants:
@@ -66,6 +76,19 @@ def main():
         variants.find(args.variant)
     except ValueError as e:
         sys.exit(str(e))
+
+    if args.stockfish:
+        os.environ["STOCKFISH_PATH"] = str(Path(args.stockfish).expanduser().resolve())
+    if args.vs.startswith("stockfish") or args.me.startswith("stockfish"):
+        if args.variant != "standard":
+            sys.exit("Stockfish practice bots only play normal Chess960 rules. "
+                     "For rule variants, practise against level1 / level2.")
+        sys.path.insert(0, str(KIT / "practice"))
+        from _stockfish import find_stockfish
+        try:
+            print(f"Using Stockfish: {find_stockfish()}  (practice only, ratings are approximate)")
+        except RuntimeError as e:
+            sys.exit(str(e))
 
     if args.vs == "human":
         args.games = min(args.games, 2)

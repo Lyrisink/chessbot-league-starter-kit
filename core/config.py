@@ -29,6 +29,9 @@ BANNED_MODULES = {
     "ctypes", "importlib", "pty", "signal", "webbrowser",
 }
 
+# Banned parts of allowed packages: chess.engine runs outside engines such as Stockfish.
+BANNED_SUBMODULES = {"chess.engine"}
+
 # Banned calls: os.system(...), exec(...), etc.
 BANNED_CALLS = {
     "os": {"system", "popen", "fork", "forkpty", "kill", "killpg", "execv", "execve",

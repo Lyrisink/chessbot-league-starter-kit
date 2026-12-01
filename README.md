@@ -37,7 +37,7 @@ examples/
   greedy_bot.py     looks one move ahead -- read this first
 house_bots/
   level1.py         house bot level 1 (Pawn)
-  level2.py         house bot level 2 (Knight). Levels 3 and 4 are secret.
+  level2.py         house bot level 2 (Knight). Levels 3 to 6 are secret.
 practice/           optional Stockfish practice opponents (needs Stockfish installed)
 play_local.py       play games: your bot vs anything, or vs you
 validate.py         checks your submission exactly like the arena will
@@ -102,8 +102,7 @@ Install Stockfish first: Linux `sudo apt install stockfish`, Mac `brew install s
 - **Practice only.** Stockfish (or any engine) inside your submission is banned. The arena doesn't have it, and `validate.py` rejects `chess.engine`.
 - The ratings are approximate: Stockfish calibrates them against other engines at longer time controls, in normal chess.
 - Stockfish only plays normal Chess960 rules. For rule variants, practise against `level1` / `level2`.
-- For a sense of scale: our secret house level 4 beats `stockfish-skill0` and usually beats `stockfish1500` at 0.5 s per move.
-- **Round 1 includes Stockfish 1500 and 2100 as opponents**, so those two are the most useful to practise against. The arena uses one fixed Stockfish version, named in the Round 1 results. Your local Stockfish may be a different version, so treat local results as a guide.
+- For a sense of scale: at 0.5 s per move, our secret house level 4 beats `stockfish-skill0` and plays roughly even with `stockfish1500`.
 
 ## 5. Submitting (⚠️ only ONE submission per team)
 
@@ -138,7 +137,7 @@ Upload it on the **finals form**. As with the main form, only your team's first 
 | Draws | stalemate, threefold repetition, 50-move rule, insufficient material, 300 plies |
 | Banned | other engines (Stockfish, Sunfish, ...) incl. `chess.engine`, opening books, tablebases, threads/processes, network, `exec`/`eval` |
 
-**Rounds:** (1) 10 games against house opponents: levels 2, 3, 4 and Stockfish at about 1500 and 2100 Elo (wins worth 1–5 points), top 16 advance → (2) round robin among the 16, top 8 advance → (3) **a surprise rule change** is revealed to the top 8; adapt your bot in 24 hours; final round robin.
+**Rounds:** (1) 10 games against house bot levels 2–6, 2 per level, of increasing strength (wins worth 1–5 points), top 16 advance → (2) round robin among the 16, top 8 advance → (3) **a surprise rule change** is revealed to the top 8; adapt your bot in 24 hours; final round robin.
 
 Every submission is checked for code similarity against all other teams and against public engines.
 
