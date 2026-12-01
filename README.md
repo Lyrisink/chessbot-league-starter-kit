@@ -37,7 +37,7 @@ examples/
   greedy_bot.py     looks one move ahead -- read this first
 house_bots/
   level1.py         house bot level 1 (Pawn)
-  level2.py         house bot level 2 (Knight). Levels 3 to 6 are secret.
+  level2.py         house bot level 2 (Knight). Levels 3 to 7 are secret.
 practice/           optional Stockfish practice opponents (needs Stockfish installed)
 play_local.py       play games: your bot vs anything, or vs you
 validate.py         checks your submission exactly like the arena will
@@ -137,7 +137,7 @@ Upload it on the **finals form**. As with the main form, only your team's first 
 | Draws | stalemate, threefold repetition, 50-move rule, insufficient material, 300 plies |
 | Banned | other engines (Stockfish, Sunfish, ...) incl. `chess.engine`, opening books, tablebases, threads/processes, network, `exec`/`eval` |
 
-**Rounds:** (1) 10 games against house bot levels 2–6, 2 per level, of increasing strength (wins worth 1–5 points), top 16 advance → (2) round robin among the 16, top 8 advance → (3) **a surprise rule change** is revealed to the top 8; adapt your bot in 24 hours; final round robin.
+**Rounds:** (1) 12 games against house bot levels 2–7, 2 per level, of increasing strength (wins worth 1–6 points, max 42), top 16 advance → (2) round robin among the 16, top 8 advance → (3) **a surprise rule change** is revealed to the top 8; adapt your bot in 24 hours; final round robin.
 
 Every submission is checked for code similarity against all other teams and against public engines.
 
