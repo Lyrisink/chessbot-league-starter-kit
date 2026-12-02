@@ -1,12 +1,12 @@
-# ♞ Chessbot League 2026: Starter Kit
+# Chessbot League 2026: Starter Kit
 
 **Quant Club, IIT Bombay.** Build an AI that plays chess, then adapt it to a game it has never seen.
 
 This kit has everything you need to build, test and submit your bot. It uses **the same referee as the official arena**, so if your bot works here, it works there.
 
-📄 **Problem statement:** [link] · 📝 **Submission form:** [link] · 💬 **Doubts:** [WhatsApp community](https://chat.whatsapp.com/LjkQDEOALL2CFDgPQYahcP)
+ **Problem statement:** [link] · **Submission form:** [link] ·**Doubts:** [WhatsApp community](https://chat.whatsapp.com/LjkQDEOALL2CFDgPQYahcP)
 
-📅 **Problem statement released:** 4 December 2026 · ⏰ **Submissions close:** 11 December 2026, end of day
+**Problem statement released:** 4 December 2026 · **Submissions close:** 11 December 2026, end of day
 
 ---
 
@@ -106,7 +106,7 @@ Install Stockfish first: Linux `sudo apt install stockfish`, Mac `brew install s
 - Stockfish only plays normal Chess960 rules. For rule variants, practise against `level1` / `level2`.
 - For a sense of scale: at 0.5 s per move, our secret house level 4 beats `stockfish-skill0` and plays roughly even with `stockfish1500`.
 
-## 5. Submitting (⚠️ only ONE submission per team)
+## 5. Submitting
 
 **Deadline: 11 December 2026, end of day.** Late submissions are not accepted.
 
