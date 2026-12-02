@@ -4,7 +4,9 @@
 
 This kit has everything you need to build, test and submit your bot. It uses **the same referee as the official arena**, so if your bot works here, it works there.
 
-📄 **Problem statement:** [link] · 📝 **Submission form:** [link] · 💬 **Doubts:** [community link]
+📄 **Problem statement:** [link] · 📝 **Submission form:** [link] · 💬 **Doubts:** [WhatsApp community](https://chat.whatsapp.com/LjkQDEOALL2CFDgPQYahcP)
+
+📅 **Problem statement released:** 4 December 2026 · ⏰ **Submissions close:** 11 December 2026, end of day
 
 ---
 
@@ -106,6 +108,8 @@ Install Stockfish first: Linux `sudo apt install stockfish`, Mac `brew install s
 
 ## 5. Submitting (⚠️ only ONE submission per team)
 
+**Deadline: 11 December 2026, end of day.** Late submissions are not accepted.
+
 ```bash
 python make_submission.py
 ```
@@ -160,6 +164,4 @@ Resources: [python-chess docs](https://python-chess.readthedocs.io) · [Chess Pr
 
 **Can I print debug output?** Yes. Prints are shown in your terminal and never interfere with the game.
 
-**Can I use AI tools?** [policy TBD by organisers]. Either way, describe your approach in `my_bot/README.md`.
-
-**Something's broken in the kit?** Ask on [community link].
+**Something's broken in the kit?** Ask on the [WhatsApp community](https://chat.whatsapp.com/LjkQDEOALL2CFDgPQYahcP).
