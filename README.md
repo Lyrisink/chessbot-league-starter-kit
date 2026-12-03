@@ -4,7 +4,7 @@
 
 This kit has everything you need to build, test and submit your bot. It uses **the same referee as the official arena**, so if your bot works here, it works there.
 
-**Problem statement:** [problem_statement.pdf](problem_statement.pdf) · **Submission form:** [link] · **Doubts:** [WhatsApp community](https://chat.whatsapp.com/LjkQDEOALL2CFDgPQYahcP)
+**Submission form:** [link] · **Doubts:** [WhatsApp community](https://chat.whatsapp.com/LjkQDEOALL2CFDgPQYahcP)
 
 **Problem statement released:** 4 December 2026 · **Submissions close:** 11 December 2026, end of day
 
