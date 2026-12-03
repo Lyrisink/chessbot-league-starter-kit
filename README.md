@@ -4,7 +4,7 @@
 
 This kit has everything you need to build, test and submit your bot. It uses **the same referee as the official arena**, so if your bot works here, it works there.
 
- **Problem statement:** [link] · **Submission form:** [link] ·**Doubts:** [WhatsApp community](https://chat.whatsapp.com/LjkQDEOALL2CFDgPQYahcP)
+**Problem statement:** [problem_statement.pdf](problem_statement.pdf) · **Submission form:** [link] · **Doubts:** [WhatsApp community](https://chat.whatsapp.com/LjkQDEOALL2CFDgPQYahcP)
 
 **Problem statement released:** 4 December 2026 · **Submissions close:** 11 December 2026, end of day
 
@@ -104,7 +104,7 @@ Install Stockfish first: Linux `sudo apt install stockfish`, Mac `brew install s
 - **Practice only.** Stockfish (or any engine) inside your submission is banned. The arena doesn't have it, and `validate.py` rejects `chess.engine`.
 - The ratings are approximate: Stockfish calibrates them against other engines at longer time controls, in normal chess.
 - Stockfish only plays normal Chess960 rules. For rule variants, practise against `level1` / `level2`.
-- For a sense of scale: at 0.5 s per move, our secret house level 4 beats `stockfish-skill0` and plays roughly even with `stockfish1500`.
+- For a sense of scale: at 0.5 s per move, our secret house level 3 beats `stockfish-skill0` and plays roughly even with `stockfish1500`.
 
 ## 5. Submitting
 
@@ -163,5 +163,7 @@ Resources: [python-chess docs](https://python-chess.readthedocs.io) · [Chess Pr
 **My bot is fast on my laptop. Will it time out in the arena?** The arena laptop may be slower than yours. Stop thinking at about 70–80% of `time_limit` and always keep a "best move so far".
 
 **Can I print debug output?** Yes. Prints are shown in your terminal and never interfere with the game.
+
+**Can I use AI tools?** Yes, AI tools (ChatGPT, Claude, Copilot, ...) are allowed. But both team members must understand your bot: you may be asked to explain its algorithm, and a team that can't may be disqualified. Describe your approach in `my_bot/README.md`.
 
 **Something's broken in the kit?** Ask on the [WhatsApp community](https://chat.whatsapp.com/LjkQDEOALL2CFDgPQYahcP).
