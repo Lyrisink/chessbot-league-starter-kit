@@ -164,6 +164,6 @@ Resources: [python-chess docs](https://python-chess.readthedocs.io) · [Chess Pr
 
 **Can I print debug output?** Yes. Prints are shown in your terminal and never interfere with the game.
 
-**Can I use AI tools?** Yes, AI tools (ChatGPT, Claude, Copilot, ...) are allowed. But both team members must understand your bot: you may be asked to explain its algorithm, and a team that can't may be disqualified. Describe your approach in `my_bot/README.md`.
+**Can I use AI tools?** Yes, AI tools (ChatGPT, Claude, Copilot, ...) are allowed. But both team members must understand your bot: winning teams take a short viva on their bot's algorithm before results are final, and a team that can't explain it may be disqualified. Describe your approach in `my_bot/README.md`.
 
 **Something's broken in the kit?** Ask on the [WhatsApp community](https://chat.whatsapp.com/LjkQDEOALL2CFDgPQYahcP).
