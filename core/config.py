@@ -45,7 +45,8 @@ BANNED_SUBMODULES = {"chess.engine"}
 
 # Names that give a back door to banned modules or calls (also globals() / vars() / locals(),
 # unless the bot defines a name like that itself -- see core/checks.py).
-BANNED_NAMES = {"__builtins__", "__import__", "__loader__", "__spec__", "__doc__"}
+BANNED_NAMES = {"__builtins__", "__import__", "__loader__", "__spec__", "__doc__",
+                "__subclasses__", "__globals__", "__code__", "__closure__"}   # classic sandbox-escape routes
 
 # Banned calls: os.system(...), exec(...), etc.
 BANNED_CALLS = {

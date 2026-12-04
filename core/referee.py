@@ -32,7 +32,7 @@ REASONS = {
 @dataclass
 class GameResult:
     result: str                 # "1-0", "0-1" or "1/2-1/2"
-    reason: str                 # e.g. "checkmate", "timeout (Black)", "300-ply limit"
+    reason: str                 # e.g. "checkmate", "timeout (Black)", "200-ply limit"
     plies: int
     pgn: str
     position_id: int

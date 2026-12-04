@@ -50,7 +50,7 @@ def main():
         for name in left_out:
             print("  ", name)
     print(f"Size: {out.stat().st_size / 1024:.0f} KB\n")
-    print("Now validating it exactly as the arena will run it...\n")
+    print("Now validating it exactly as the arena will run it...\n", flush=True)
 
     code = subprocess.call([sys.executable, str(KIT / "validate.py"), str(out), *args])
     if code == 0:

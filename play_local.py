@@ -9,7 +9,7 @@ Examples
   python play_local.py --vs greedy --show           # watch the board move by move
   python play_local.py --vs human                   # play against your bot yourself
   python play_local.py --me examples/greedy_bot.py --vs examples/random_bot.py
-  python play_local.py --vs level2 --time 1.0       # Round 2 time limit
+  python play_local.py --vs level2 --time 0.5       # Round 2 time limit
   python play_local.py --vs level1 --pgn games.pgn  # save the games
   python play_local.py --variant threecheck         # play under changed rules (finals practice)
   python play_local.py --list-variants              # which rule variants exist

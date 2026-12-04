@@ -11,7 +11,7 @@ Needs Stockfish installed on your computer:
             play_local.py with --stockfish "C:\\path\\to\\stockfish.exe"
 
 Ratings are approximate: Stockfish calibrates them against other engines at a
-longer time control, in normal chess -- not at 0.5 s per move in Chess960.
+longer time control, in normal chess -- not at a fraction of a second per move in Chess960.
 """
 
 import atexit
