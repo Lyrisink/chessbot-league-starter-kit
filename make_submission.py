@@ -54,7 +54,8 @@ def main():
 
     code = subprocess.call([sys.executable, str(KIT / "validate.py"), str(out), *args])
     if code == 0:
-        print("\nUpload submission.zip on the Google Form. You only get ONE submission per team.")
+        print("\nRename submission.zip to your team name (e.g. QueenQuants.zip) and upload it on the Google Form.")
+        print("You only get ONE submission per team.")
     sys.exit(code)
 
 

@@ -114,7 +114,7 @@ Install Stockfish first: Linux `sudo apt install stockfish`, Mac `brew install s
 python make_submission.py
 ```
 
-This puts `my_bot/bot.py` and `my_bot/README.md` into `submission.zip` (nothing else) and runs the validator on it. If it says **PASSED**, upload `submission.zip` on the Google Form. Only **one** team member submits, and **a submission can't be edited or replaced.**
+This puts `my_bot/bot.py` and `my_bot/README.md` into `submission.zip` (nothing else) and runs the validator on it. If it says **PASSED**, **rename `submission.zip` to your team name** (e.g. `QueenQuants.zip`) and upload it on the Google Form. Only **one** team member submits, and **a submission can't be edited or replaced.**
 
 To validate a zip you built yourself: `python validate.py your.zip`
 
