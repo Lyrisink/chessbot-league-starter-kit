@@ -4,7 +4,7 @@
 
 This kit has everything you need to build, test and submit your bot. It uses **the same referee as the official arena**, so if your bot works here, it works there.
 
-**Submission form:** [link] · **Doubts:** [WhatsApp community](https://chat.whatsapp.com/LjkQDEOALL2CFDgPQYahcP)
+**Problem statement:** [problem_statement.pdf](problem_statement.pdf) · **Submission form:** [Google Form](https://forms.gle/dnDAx7e1S3yJsFrh9) · **Doubts:** [WhatsApp community](https://chat.whatsapp.com/LjkQDEOALL2CFDgPQYahcP)
 
 **Problem statement released:** 4 December 2026 · **Submissions close:** 11 December 2026, end of day
 
@@ -114,7 +114,7 @@ Install Stockfish first: Linux `sudo apt install stockfish`, Mac `brew install s
 python make_submission.py
 ```
 
-This puts `my_bot/bot.py` and `my_bot/README.md` into `submission.zip` (nothing else) and runs the validator on it. If it says **PASSED**, **rename `submission.zip` to your team name** (e.g. `QueenQuants.zip`) and upload it on the Google Form. Only **one** team member submits, and **a submission can't be edited or replaced.**
+This puts `my_bot/bot.py` and `my_bot/README.md` into `submission.zip` (nothing else) and runs the validator on it. If it says **PASSED**, **rename `submission.zip` to your team name** (e.g. `QueenQuants.zip`) and upload it on the [Google Form](https://forms.gle/dnDAx7e1S3yJsFrh9). Only **one** team member submits, and **a submission can't be edited or replaced.**
 
 To validate a zip you built yourself: `python validate.py your.zip`
 
