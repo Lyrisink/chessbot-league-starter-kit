@@ -9,7 +9,8 @@ You only get one submission -- run this on your final zip before uploading.
   python validate.py --round 3 --variant threecheck finals.zip   # finals resubmission
 
 What it checks
-  1. Structure   bot.py at the top level of the zip, size <= 2 MB, allowed file types
+  1. Structure   finds bot.py exactly as the arena does (only bot.py is used; <= 100 KB),
+                 and your README.md
   2. Code        only allowed imports and calls (static scan, nothing is run)
   3. Loading     bot.py imports within 5 s and defines get_move
   4. Edge cases  legal moves in tricky positions (check, promotion, en passant,
@@ -35,13 +36,13 @@ if sys.version_info < (3, 10):
 import chess
 
 from core import checks, config, variants
+from core.extract import SKIP, BadZip, extract_bot, extract_readme
 from core.bot_runner import BotFailure, BotProcess
 from core.positions import pick_positions
 from core.referee import play_game
 
 KIT = Path(__file__).resolve().parent
 TIME = config.TIME_PER_MOVE["round1"]
-SKIP = {"__pycache__", "__MACOSX", ".DS_Store", ".git", ".ipynb_checkpoints"}
 
 TRICKY = [
     ("only one legal move (in check)", "7k/8/8/8/8/8/6q1/7K w - - 0 1"),
@@ -75,53 +76,46 @@ def warn(msg):
 
 # ---------------------------------------------------------------------------
 def prepare(path, workdir):
-    """Copies/extracts the submission into workdir/sub. Returns that folder, or None."""
+    """Takes bot.py out of the submission exactly as the arena does. Returns its folder, or None."""
     sub = workdir / "sub"
     sub.mkdir()
     path = Path(path)
+    limit = f"{config.MAX_SUBMISSION_BYTES // 1024} KB"
 
     if path.is_dir():
-        size = sum(p.stat().st_size for p in path.rglob("*") if p.is_file() and not SKIP & set(p.parts))
-        for p in path.rglob("*"):
-            if p.is_file() and not SKIP & set(p.relative_to(path).parts):
-                dst = sub / p.relative_to(path)
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(p, dst)
-        ok(f"folder {path} ({size / 1024:.0f} KB)") if size <= config.MAX_SUBMISSION_BYTES else \
-            fail(f"folder is {size / 1e6:.2f} MB; the limit is 2 MB")
-    elif zipfile.is_zipfile(path):
-        size = path.stat().st_size
-        if size > config.MAX_SUBMISSION_BYTES:
-            fail(f"{path.name} is {size / 1e6:.2f} MB; the limit is 2 MB")
-        else:
-            ok(f"{path.name} is {size / 1024:.0f} KB (limit 2 MB)")
-        with zipfile.ZipFile(path) as z:
-            for info in z.infolist():
-                rel = PurePosixPath(info.filename.replace("\\", "/"))
-                if rel.is_absolute() or ".." in rel.parts:
-                    fail(f"unsafe path inside zip: {info.filename}")
-                    return None
-                if info.is_dir() or SKIP & set(rel.parts):
-                    continue
-                dst = sub.joinpath(*rel.parts)
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                with z.open(info) as src, open(dst, "wb") as out:
-                    shutil.copyfileobj(src, out)
+        if not (path / "bot.py").is_file():
+            fail(f"no bot.py in {path}")
+            return None
+        shutil.copy2(path / "bot.py", sub / "bot.py")
+        others = sorted(p.relative_to(path).as_posix() for p in path.rglob("*")
+                        if p.is_file() and not SKIP & set(p.relative_to(path).parts)
+                        and p.name not in ("bot.py", "README.md") and p.suffix != ".pyc")
+        has_readme = (path / "README.md").is_file()
+    elif path.is_file():
+        try:
+            src, others = extract_bot(path, sub / "bot.py")
+        except BadZip as e:
+            fail(str(e))
+            return None
+        if src != "bot.py":
+            warn(f"used '{src}' as your bot -- name it bot.py")
+        has_readme = extract_readme(path, workdir / "README.md")
     else:
-        fail(f"{path} is not a zip file or a folder")
+        fail(f"{path} does not exist")
         return None
 
-    if not (sub / "bot.py").is_file():
-        inner = [d for d in sub.iterdir() if d.is_dir() and (d / "bot.py").is_file()]
-        if inner:
-            fail(f"bot.py is inside '{inner[0].name}/' -- zip the CONTENTS of your bot folder, "
-                 f"not the folder itself (make_submission.py does this for you)")
-        else:
-            fail("no bot.py at the top level of the submission")
-        return None
-    ok("bot.py is at the top level")
-    if not (sub / "README.md").is_file():
+    size = (sub / "bot.py").stat().st_size
+    if size > config.MAX_SUBMISSION_BYTES:
+        fail(f"bot.py is {size / 1024:.0f} KB; the limit is {limit}")
+    else:
+        ok(f"bot.py found, {size / 1024:.0f} KB (limit {limit})")
+    if others:
+        warn("only bot.py runs in the arena; these files are NOT used: " + ", ".join(others[:5])
+             + (" ..." if len(others) > 5 else "") + ". Anything your bot needs must be inside bot.py.")
+    if not has_readme:
         warn("no README.md describing your approach (required by the rules)")
+    else:
+        ok("README.md found")
     return sub
 
 

@@ -5,7 +5,7 @@ How it talks to the referee (one JSON message per line):
 
     worker -> referee   {"type": "ready"}                       bot.py imported fine
     referee -> worker   {"type": "move", "start_fen": ..., "moves": [...],
-                         "variant": "standard", "time_limit": 0.5}
+                         "variant": "standard", "time_limit": 0.25}
     worker -> referee   {"type": "move", "uci": "e2e4"}         the bot's answer
     worker -> referee   {"type": "error", "message": ...}       the bot crashed
 

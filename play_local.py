@@ -59,7 +59,7 @@ def main():
     ap.add_argument("--vs", default="level1", help="opponent: random, greedy, level1, level2, human, stockfish-skill0, stockfish1320, "
                          "stockfish1500, stockfish2100, stockfish2800, or a path")
     ap.add_argument("--games", type=int, default=4, help="number of games; colours alternate (default 4)")
-    ap.add_argument("--time", type=float, default=config.DEFAULT_TIME_PER_MOVE, help="seconds per move (default 0.5 = Round 1)")
+    ap.add_argument("--time", type=float, default=config.DEFAULT_TIME_PER_MOVE, help=f"seconds per move (default {config.DEFAULT_TIME_PER_MOVE} = Round 1)")
     ap.add_argument("--seed", type=int, default=None, help="seed for the Chess960 positions (default: random)")
     ap.add_argument("--position", type=int, default=None, help="use one Chess960 position for every game (0-959; 518 = normal chess)")
     ap.add_argument("--show", action="store_true", help="print every move")

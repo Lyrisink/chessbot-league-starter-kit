@@ -32,7 +32,7 @@ If you see games being played, you're ready.
 
 ```
 my_bot/
-  bot.py            <- YOUR BOT. Edit this (plus any helper files you add here)
+  bot.py            <- YOUR BOT. Your whole bot goes in this ONE file (max 100 KB)
   README.md         <- describe your approach (required)
 examples/
   random_bot.py     plays random legal moves
@@ -63,7 +63,7 @@ def get_move(board: chess.Board, time_limit: float) -> chess.Move:
 
 - You get a fresh `board` every move, so it's safe to `push()`/`pop()` on it.
 - Global variables persist **between moves of one game**, not between games.
-- Put helper code in more files inside `my_bot/` and import them normally (`from evaluation import score`).
+- **Your submission is one file: `bot.py` (at most 100 KB).** Only `bot.py` runs in the arena, so don't split your bot into helper modules or load data files: put everything (search, evaluation, piece-square tables) in `bot.py`. `validate.py` fails a bot that imports its own helper file.
 - Use python-chess for the rules: `board.legal_moves`, `board.push(m)`, `board.pop()`, `board.is_checkmate()`, `board.is_game_over()`. **Never hard-code chess rules.** Later rounds may change them.
 
 ## 4. Testing
@@ -104,7 +104,7 @@ Install Stockfish first: Linux `sudo apt install stockfish`, Mac `brew install s
 - **Practice only.** Stockfish (or any engine) inside your submission is banned. The arena doesn't have it, and `validate.py` rejects `chess.engine`.
 - The ratings are approximate: Stockfish calibrates them against other engines at longer time controls, in normal chess.
 - Stockfish only plays normal Chess960 rules. For rule variants, practise against `level1` / `level2`.
-- For a sense of scale: at 0.5 s per move, our secret house level 3 beats `stockfish-skill0` and plays roughly even with `stockfish1500`.
+- For a sense of scale: in our tests, our secret house level 3 beats `stockfish-skill0` and plays roughly even with `stockfish1500`.
 
 ## 5. Submitting
 
@@ -114,7 +114,7 @@ Install Stockfish first: Linux `sudo apt install stockfish`, Mac `brew install s
 python make_submission.py
 ```
 
-This zips the **contents** of `my_bot/` into `submission.zip` and runs the validator on it. If it says **PASSED**, upload `submission.zip` on the Google Form. Only **one** team member submits, and **a submission can't be edited or replaced.**
+This puts `my_bot/bot.py` and `my_bot/README.md` into `submission.zip` (nothing else) and runs the validator on it. If it says **PASSED**, upload `submission.zip` on the Google Form. Only **one** team member submits, and **a submission can't be edited or replaced.**
 
 To validate a zip you built yourself: `python validate.py your.zip`
 
@@ -122,8 +122,8 @@ To validate a zip you built yourself: `python validate.py your.zip`
 Finalists receive the rule change together with an updated `core/variants.py`. Replace the kit's `core/variants.py` with it (pull the kit again, or copy the file in), then test and build your adapted bot under the new rules. `NAME` stands for the variant name you are given:
 
 ```bash
-python play_local.py --variant NAME --time 2.0
-python make_submission.py --round 3 --variant NAME   # builds submission.zip and validates it at 2 s/move under the new rules
+python play_local.py --variant NAME --time 1.0
+python make_submission.py --round 3 --variant NAME   # builds submission.zip and validates it at 1 s/move under the new rules
 ```
 
 Upload it on the **finals form**. As with the main form, only your team's first finals submission counts. If you don't resubmit, your original bot plays the finals.
@@ -133,15 +133,15 @@ Upload it on the **finals form**. As with the main form, only your team's first 
 | | |
 |---|---|
 | Game | **Chess960** (Fischer Random): back-rank pieces are shuffled each game |
-| Time | Round 1: **0.5 s/move** · Round 2: 1 s · Round 3: 2 s (+50 ms tolerance) |
+| Time | Round 1: **0.25 s/move** · Round 2: 0.5 s · Round 3: 1 s (+50 ms tolerance) |
 | Compute | 1 CPU core, 256 MB RAM, no network |
 | Libraries | Python standard library, `chess`, `numpy` |
-| Size | ≤ 2 MB zip; files: `.py .md .txt .json .csv .npy .npz` |
+| Submission | **one file, `bot.py`, ≤ 100 KB**, zipped with your `README.md` (`make_submission.py` does this). Nothing else is used. |
 | Instant loss | illegal move, timeout, crash, returning anything but a legal `chess.Move` |
-| Draws | stalemate, threefold repetition, 50-move rule, insufficient material, 300 plies |
-| Banned | other engines (Stockfish, Sunfish, ...) incl. `chess.engine`, opening books, tablebases, threads/processes, network, `exec`/`eval` |
+| Draws | stalemate, threefold repetition, 50-move rule, insufficient material, 200 plies |
+| Banned | other engines (Stockfish, Sunfish, ...) incl. `chess.engine`, opening books, tablebases, threads/processes, network, `exec`/`eval`/`compile`, and loading packed code or data (`pickle`, `base64`, `zlib`, `marshal`, ...) |
 
-**Rounds:** (1) 12 games against house bot levels 2–7, 2 per level, of increasing strength (wins worth 1–6 points, max 42), top 16 advance → (2) round robin among the 16, top 8 advance → (3) **a surprise rule change** is revealed to the top 8; adapt your bot in 24 hours; final round robin.
+**Rounds:** (1) 24 games against house bot levels 2–7, 4 per level, of increasing strength (wins worth 1–6 points, max 84), top 16 advance → (2) round robin among the 16, 4 games per pair, top 8 advance → (3) **a surprise rule change** is revealed to the top 8; adapt your bot in 24 hours; final round robin, 8 games per pair.
 
 Every submission is checked for code similarity against all other teams and against public engines.
 
