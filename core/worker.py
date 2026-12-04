@@ -1,5 +1,5 @@
 """
-Runs ONE bot inside its own process. Started by bot_runner.py -- you never run this yourself.
+Runs ONE bot inside its own process. Started by bot_runner.py; you never run this yourself.
 
 How it talks to the referee (one JSON message per line):
 

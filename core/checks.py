@@ -3,7 +3,7 @@ Static checks on a submission's source code (no code is run).
 
 A submission is ONE file: bot.py. This reads it with Python's own parser (ast).
 
-ERRORS (disqualify) -- only things an honest bot never needs:
+ERRORS (disqualify): only things an honest bot never needs:
   * bot.py over the size limit (config.MAX_SUBMISSION_BYTES), or not valid Python
   * imports of banned modules (processes, threads, network, loading packed code
     or data) or of packages the arena doesn't have; chess.engine (runs outside

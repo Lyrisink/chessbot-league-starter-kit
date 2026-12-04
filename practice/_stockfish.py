@@ -1,5 +1,5 @@
 """
-Stockfish practice opponents -- shared helper.
+Stockfish practice opponents: shared helper.
 
 PRACTICE ONLY. Stockfish (and any other engine) is NOT allowed inside your
 submission: the arena has no Stockfish, and the code check rejects chess.engine.
@@ -11,7 +11,7 @@ Needs Stockfish installed on your computer:
             play_local.py with --stockfish "C:\\path\\to\\stockfish.exe"
 
 Ratings are approximate: Stockfish calibrates them against other engines at a
-longer time control, in normal chess -- not at a fraction of a second per move in Chess960.
+longer time control, in normal chess, not at a fraction of a second per move in Chess960.
 """
 
 import atexit

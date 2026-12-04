@@ -1,5 +1,5 @@
 """
-Chessbot League -- your bot.
+Chessbot League: your bot.
 
 The arena imports this file and calls get_move() every time it is your turn.
 Right now it plays a random legal move. Make it smarter!
@@ -10,7 +10,7 @@ Rules of the interface:
     Going over loses the game.
   * Submit ONE file, bot.py (at most 100 KB), using python-chess, numpy and the
     standard library. Only bot.py is used: no helper modules or data files.
-    Memory: 256 MB -- keep big caches (transposition tables) bounded.
+    Memory: 256 MB, so keep big caches (transposition tables) bounded.
   * Global variables survive between moves of the same game, not between games.
   * Use python-chess for the rules (board.legal_moves, board.push(), board.pop(),
     board.is_game_over() ...). Never hard-code the rules of chess: later rounds

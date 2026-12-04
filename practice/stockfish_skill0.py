@@ -1,5 +1,5 @@
 """Practice opponent: Stockfish, Skill Level 0 (the weakest Stockfish setting; no real rating). Needs Stockfish installed (see _stockfish.py).
-PRACTICE ONLY -- engines are not allowed in submissions."""
+PRACTICE ONLY: engines are not allowed in submissions."""
 
 from _stockfish import StockfishBot
 

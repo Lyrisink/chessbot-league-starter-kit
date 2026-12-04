@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Builds submission.zip from your bot folder -- the right way -- and validates it.
+Builds submission.zip from your bot folder (the right way) and validates it.
 
   python make_submission.py               # zips my_bot/ into submission.zip, then validates
   python make_submission.py path/to/bot   # zip a different folder
@@ -46,7 +46,7 @@ def main():
     for p in files:
         print("  ", p.name)
     if left_out:
-        print("Not included (only bot.py runs in the arena -- put everything your bot needs into bot.py):")
+        print("Not included (only bot.py runs in the arena, so put everything your bot needs into bot.py):")
         for name in left_out:
             print("  ", name)
     print(f"Size: {out.stat().st_size / 1024:.0f} KB\n")

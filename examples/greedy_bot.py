@@ -6,7 +6,7 @@ position by material, then takes the move back. It picks the best score,
 and always takes a checkmate if one is available.
 
 Its weakness: it never looks at what the opponent can do next, so it will
-happily grab a pawn and lose its queen. Fixing that is your job -- look up
+happily grab a pawn and lose its queen. Fixing that is your job: look up
 minimax and alpha-beta pruning.
 """
 

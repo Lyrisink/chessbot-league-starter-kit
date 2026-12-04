@@ -1,5 +1,5 @@
 """
-House bot -- Level 1 (Pawn).
+House bot, Level 1 (Pawn).
 
 Looks one move ahead for material, but makes a random move 25% of the time.
 In Round 1, every bot plays 2 games against this level (1 point per win).

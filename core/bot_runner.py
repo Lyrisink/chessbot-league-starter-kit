@@ -3,7 +3,7 @@ Runs a bot in its own process and asks it for moves, with a hard time limit.
 
 Why a separate process?
   * A bot that crashes, hangs or loops forever can't take the referee down.
-  * When time is up we simply kill the process -- no way around the clock.
+  * When time is up we simply kill the process, so there is no way around the clock.
   * Each bot has its own memory, so bots can't interfere with each other.
 
 The clock is measured HERE, from the moment the request is sent until the

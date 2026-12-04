@@ -4,7 +4,7 @@ Chess960 starting positions.
 Every Chess960 position has a number from 0 to 959 (number 518 is the
 normal chess starting position). A round of the competition uses a fixed
 list of numbers chosen from a seed, so the same seed always gives the same
-positions -- which makes every round reproducible and checkable.
+positions, which makes every round reproducible and checkable.
 """
 
 import random

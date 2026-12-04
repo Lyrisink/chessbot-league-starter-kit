@@ -1,5 +1,5 @@
 """
-Taking the bot out of an upload -- shared by the arena (arena/submissions.py) and the
+Taking the bot out of an upload. Shared by the arena (arena/submissions.py) and the
 kit's validate.py, so both treat a submission in exactly the same way.
 
 A submission is ONE file, bot.py. Packaging is lenient, so nobody is disqualified for

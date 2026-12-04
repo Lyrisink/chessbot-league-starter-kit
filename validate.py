@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Checks your submission EXACTLY the way the arena will run it.
-You only get one submission -- run this on your final zip before uploading.
+You only get one submission, so run this on your final zip before uploading.
 
   python validate.py                      # checks submission.zip
   python validate.py my_submission.zip
@@ -98,7 +98,7 @@ def prepare(path, workdir):
             fail(str(e))
             return None
         if src != "bot.py":
-            warn(f"used '{src}' as your bot -- name it bot.py")
+            warn(f"used '{src}' as your bot; name it bot.py")
         has_readme = extract_readme(path, workdir / "README.md")
     else:
         fail(f"{path} does not exist")
@@ -154,7 +154,7 @@ def main():
         sys.exit(str(e))
 
     print("=" * 64)
-    print(" Chessbot League -- submission validator")
+    print(" Chessbot League submission validator")
     print("=" * 64)
     t_start = time.time()
 
@@ -210,7 +210,7 @@ def main():
                 else:
                     ok(line)
                     if tmax > 0.85 * TIME:
-                        warn(f"your slowest move took {tmax:.3f}s of {TIME}s -- the arena laptop may be "
+                        warn(f"your slowest move took {tmax:.3f}s of {TIME}s. The arena laptop may be "
                              f"slower than yours; keep a bigger safety margin")
 
         header(6, "Rule-agnostic check (warning only)")
@@ -220,7 +220,7 @@ def main():
             me = BotProcess(sub, name="your bot", stderr=None)
             r = play_game(me, BotProcess(rnd, name="random"), 518, TIME, variant=v, max_plies=30)
             if r.score_for(True) == 0.0 and any(k in r.reason for k in ("illegal", "crash", "invalid", "timeout")):
-                bad.append(f"{v}: {r.reason} -- {r.error.strip().splitlines()[-1] if r.error else ''}")
+                bad.append(f"{v}: {r.reason}: {r.error.strip().splitlines()[-1] if r.error else ''}")
         if bad:
             warn("your bot failed when the rules changed. Make sure it only uses board.legal_moves, "
                  "push/pop and is_game_over(), and never hard-codes chess rules:\n         " + "\n         ".join(bad))
@@ -236,11 +236,11 @@ def main():
             if peak_mb > config.MEMORY_LIMIT_MB:
                 fail(msg)
             elif peak_mb > 0.8 * config.MEMORY_LIMIT_MB:
-                warn(msg + " -- close to the limit")
+                warn(msg + ", close to the limit")
             else:
                 ok(msg)
         except ImportError:
-            warn("memory can't be measured on Windows -- keep big tables well under 256 MB")
+            warn("memory can't be measured on Windows. Keep big tables well under 256 MB")
 
     return report(t_start)
 
@@ -248,13 +248,13 @@ def main():
 def report(t_start):
     print("\n" + "=" * 64)
     if errors:
-        print(f" FAILED -- {len(errors)} problem(s). Fix them before submitting:")
+        print(f" FAILED: {len(errors)} problem(s). Fix them before submitting:")
         for e in errors:
             print("   *", e.splitlines()[0])
     else:
-        print(" PASSED -- this submission will run in the arena.")
+        print(" PASSED: this submission will run in the arena.")
         if warnings:
-            print(f" ({len(warnings)} warning(s) above -- worth a look.)")
+            print(f" ({len(warnings)} warning(s) above, worth a look.)")
     print(f" ({time.time() - t_start:.0f}s)")
     print("=" * 64)
     return 1 if errors else 0

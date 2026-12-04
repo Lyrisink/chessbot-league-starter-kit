@@ -36,7 +36,7 @@ my_bot/
   README.md         <- describe your approach (required)
 examples/
   random_bot.py     plays random legal moves
-  greedy_bot.py     looks one move ahead -- read this first
+  greedy_bot.py     looks one move ahead (read this first)
 house_bots/
   level1.py         house bot level 1 (Pawn)
   level2.py         house bot level 2 (Knight). Levels 3 to 7 are secret.
@@ -141,14 +141,14 @@ Upload it on the **finals form**. As with the main form, only your team's first 
 | Draws | stalemate, threefold repetition, 50-move rule, insufficient material, 200 plies |
 | Banned | other engines (Stockfish, Sunfish, ...) incl. `chess.engine`, opening books, tablebases, threads/processes, network, `exec`/`eval`/`compile`, and loading packed code or data (`pickle`, `base64`, `zlib`, `marshal`, ...) |
 
-**Rounds:** (1) 24 games against house bot levels 2–7, 4 per level, of increasing strength (wins worth 1–6 points, max 84), top 16 advance → (2) round robin among the 16, 4 games per pair, top 8 advance → (3) **a surprise rule change** is revealed to the top 8; adapt your bot in 24 hours; final round robin, 8 games per pair.
+**Rounds:** (1) 24 games against house bot levels 2 to 7, 4 per level, of increasing strength (wins worth 1 to 6 points, max 84), top 16 advance → (2) round robin among the 16, 4 games per pair, top 8 advance → (3) **a surprise rule change** is revealed to the top 8; adapt your bot in 24 hours; final round robin, 8 games per pair.
 
 Every submission is checked for code similarity against all other teams and against public engines.
 
 ## 7. How to get better (a roadmap)
 
 1. **Read `examples/greedy_bot.py`.** Understand push → evaluate → pop.
-2. **Minimax / negamax:** look 2–3 moves ahead, assuming the opponent plays well.
+2. **Minimax / negamax:** look 2 or 3 moves ahead, assuming the opponent plays well.
 3. **Alpha-beta pruning:** the same result as minimax, much faster.
 4. **Better evaluation:** piece-square tables, king safety, pawn structure, mobility.
 5. **Move ordering:** try captures first (MVV-LVA) so alpha-beta prunes more.
@@ -160,7 +160,7 @@ Resources: [python-chess docs](https://python-chess.readthedocs.io) · [Chess Pr
 
 ## 8. FAQ
 
-**My bot is fast on my laptop. Will it time out in the arena?** The arena laptop may be slower than yours. Stop thinking at about 70–80% of `time_limit` and always keep a "best move so far".
+**My bot is fast on my laptop. Will it time out in the arena?** The arena laptop may be slower than yours. Stop thinking at about 70 to 80% of `time_limit` and always keep a "best move so far".
 
 **Can I print debug output?** Yes. Prints are shown in your terminal and never interfere with the game.
 

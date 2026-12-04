@@ -1,5 +1,5 @@
 """
-House bot -- Level 2 (Knight).
+House bot, Level 2 (Knight).
 
 Minimax with alpha-beta pruning, 2 moves deep (its move + your reply),
 scoring positions by material only. It stops early if time runs short.

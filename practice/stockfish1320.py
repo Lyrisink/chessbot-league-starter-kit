@@ -1,5 +1,5 @@
 """Practice opponent: Stockfish, about 1320 Elo. Needs Stockfish installed (see _stockfish.py).
-PRACTICE ONLY -- engines are not allowed in submissions."""
+PRACTICE ONLY: engines are not allowed in submissions."""
 
 from _stockfish import StockfishBot
 
