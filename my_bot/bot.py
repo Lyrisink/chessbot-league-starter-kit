@@ -1,44 +1,74 @@
-"""
-Chessbot League: your bot.
-
-The arena imports this file and calls get_move() every time it is your turn.
-Right now it plays a random legal move. Make it smarter!
-
-Rules of the interface:
-  * get_move(board, time_limit) must return a chess.Move from board.legal_moves.
-  * You have `time_limit` seconds (0.25 s in Round 1, 0.5 s in Round 2, 1 s in the finals).
-    Going over loses the game.
-  * Submit ONE file, bot.py (at most 100 KB), using python-chess, numpy and the
-    standard library. Only bot.py is used: no helper modules or data files.
-    Memory: 256 MB, so keep big caches (transposition tables) bounded.
-  * Global variables survive between moves of the same game, not between games.
-  * Use python-chess for the rules (board.legal_moves, board.push(), board.pop(),
-    board.is_game_over() ...). Never hard-code the rules of chess: later rounds
-    may change them.
-
-Docs: https://python-chess.readthedocs.io
-"""
-
-import random
 import time
 
 import chess
 
+PIECE_VALUES = {
+    chess.PAWN: 100, chess.KNIGHT: 300, chess.BISHOP: 320,
+    chess.ROOK: 500, chess.QUEEN: 900, chess.KING: 0,
+}
+MATE = 100000
+
+
+class OutOfTime(Exception):
+    pass
+
+
+def evaluate(board: chess.Board) -> int:
+    """Material score from the point of view of the side to move."""
+    score = 0
+    for piece in board.piece_map().values():
+        value = PIECE_VALUES[piece.piece_type]
+        score += value if piece.color == board.turn else -value
+    return score
+
+
+def negamax(board, depth, alpha, beta, ply, deadline):
+    if time.perf_counter() > deadline:
+        raise OutOfTime
+    if board.is_game_over():
+        if board.is_checkmate():
+            return -MATE + ply      # I'm mated; later mates are less bad
+        return 0                    # stalemate / draw
+    if depth == 0:
+        return evaluate(board)
+
+    best = -MATE
+    for move in board.legal_moves:
+        board.push(move)
+        score = -negamax(board, depth - 1, -beta, -alpha, ply + 1, deadline)
+        board.pop()
+        if score > best:
+            best = score
+        if best > alpha:
+            alpha = best
+        if alpha >= beta:           # opponent would never allow this line
+            break
+    return best
+
 
 def get_move(board: chess.Board, time_limit: float) -> chess.Move:
-    start = time.perf_counter()
-    deadline = start + time_limit * 0.8       # keep a safety margin
-
+    deadline = time.perf_counter() + time_limit * 0.7
     moves = list(board.legal_moves)
+    best_move = moves[0]            # always have a legal move ready
+    reached = 0
 
-    # TODO: replace this with your own evaluation + search.
-    # Tip: always keep a "best move so far", and return it if time runs out:
-    #
-    #     best = moves[0]
-    #     for move in moves:
-    #         if time.perf_counter() > deadline:
-    #             break
-    #         ... score the move, update best ...
-    #     return best
+    for depth in range(1, 64):
+        try:
+            alpha, beta = -MATE - 1, MATE + 1
+            iter_best = None
+            for move in moves:
+                board.push(move)
+                score = -negamax(board, depth - 1, -beta, -alpha, 1, deadline)
+                board.pop()
+                if score > alpha:
+                    alpha, iter_best = score, move
+        except OutOfTime:
+            break                   # discard the unfinished depth
+        best_move, reached = iter_best, depth
+        moves.remove(iter_best)     # try the best move first next depth
+        moves.insert(0, iter_best)
+        if abs(alpha) > MATE - 100: # found a forced mate, stop searching
+            break
 
-    return random.choice(moves)
+    print(f"depth reached: {reached}")
+    return best_move
