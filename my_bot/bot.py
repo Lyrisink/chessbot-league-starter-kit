@@ -1,5 +1,4 @@
-import time
-
+import time                      # NEW: for the clock
 import chess
 
 PIECE_VALUES = {
@@ -7,14 +6,16 @@ PIECE_VALUES = {
     chess.ROOK: 500, chess.QUEEN: 900, chess.KING: 0,
 }
 MATE = 100000
+MAX_DEPTH = 50          # CHANGED: replaces DEPTH. Just a ceiling; the clock decides in practice
+TIME_FRACTION = 0.7     # NEW: use 70% of the allowed time, keep the rest as safety margin
+DEADLINE = 0.0          # NEW: set at the start of every get_move
 
 
-class OutOfTime(Exception):
+class SearchTimeout(Exception):     # NEW: a custom "alarm" we raise when time is up
     pass
 
 
 def evaluate(board: chess.Board) -> int:
-    """Material score from the point of view of the side to move."""
     score = 0
     for piece in board.piece_map().values():
         value = PIECE_VALUES[piece.piece_type]
@@ -22,53 +23,71 @@ def evaluate(board: chess.Board) -> int:
     return score
 
 
-def negamax(board, depth, alpha, beta, ply, deadline):
-    if time.perf_counter() > deadline:
-        raise OutOfTime
+def move_score(board, move):
+    if board.is_capture(move):
+        victim = board.piece_type_at(move.to_square) or chess.PAWN   # en passant
+        attacker = board.piece_type_at(move.from_square)
+        return PIECE_VALUES[victim] - PIECE_VALUES[attacker]
+    return 0
+
+
+def ordered_moves(board):
+    return sorted(board.legal_moves, key=lambda m: move_score(board, m), reverse=True)
+
+
+def negamax(board, depth, alpha, beta):
+    if time.perf_counter() > DEADLINE:      # NEW: out of time? abandon the whole search
+        raise SearchTimeout
+    if board.is_checkmate():
+        return -MATE
     if board.is_game_over():
-        if board.is_checkmate():
-            return -MATE + ply      # I'm mated; later mates are less bad
-        return 0                    # stalemate / draw
+        return 0
     if depth == 0:
         return evaluate(board)
-
     best = -MATE
-    for move in board.legal_moves:
+    for move in ordered_moves(board):
         board.push(move)
-        score = -negamax(board, depth - 1, -beta, -alpha, ply + 1, deadline)
+        score = -negamax(board, depth - 1, -beta, -alpha)
         board.pop()
         if score > best:
             best = score
         if best > alpha:
             alpha = best
-        if alpha >= beta:           # opponent would never allow this line
+        if alpha >= beta:
             break
     return best
 
 
-def get_move(board: chess.Board, time_limit: float) -> chess.Move:
-    deadline = time.perf_counter() + time_limit * 0.7
-    moves = list(board.legal_moves)
-    best_move = moves[0]            # always have a legal move ready
-    reached = 0
+def get_move(board, time_limit):
+    global DEADLINE                                         # NEW: we assign it, so Python needs this
+    DEADLINE = time.perf_counter() + time_limit * TIME_FRACTION
 
-    for depth in range(1, 64):
-        try:
+    start_len = len(board.move_stack)                       # NEW: remember where the board started
+    moves = ordered_moves(board)
+    best_move = moves[0]                                    # safety net: never return None
+    if len(moves) == 1:                                     # NEW: forced move, no need to think
+        return best_move
+
+    depth_done = 0
+    try:
+        for depth in range(1, MAX_DEPTH + 1):               # NEW: iterative deepening loop
             alpha, beta = -MATE - 1, MATE + 1
-            iter_best = None
+            depth_best = None
             for move in moves:
                 board.push(move)
-                score = -negamax(board, depth - 1, -beta, -alpha, 1, deadline)
+                score = -negamax(board, depth - 1, -beta, -alpha)
                 board.pop()
                 if score > alpha:
-                    alpha, iter_best = score, move
-        except OutOfTime:
-            break                   # discard the unfinished depth
-        best_move, reached = iter_best, depth
-        moves.remove(iter_best)     # try the best move first next depth
-        moves.insert(0, iter_best)
-        if abs(alpha) > MATE - 100: # found a forced mate, stop searching
-            break
+                    alpha = score
+                    depth_best = move
+            # only reached if this depth finished completely
+            best_move = depth_best                          # NEW: commit the result
+            depth_done = depth
+            moves.remove(best_move)                         # NEW: search the best move first
+            moves.insert(0, best_move)                      #      at the next depth
+    except SearchTimeout:                                   # NEW: time ran out mid-depth
+        while len(board.move_stack) > start_len:            # undo any half-played moves
+            board.pop()
 
-    print(f"depth reached: {reached}")
+    print("depth reached:", depth_done)                     # NEW: debug, remove later
     return best_move
