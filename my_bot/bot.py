@@ -1,3 +1,5 @@
+# Chessbot League bot -- v6: development bonus + king pawn-shield
+# (search: iterative deepening + negamax/alpha-beta + quiescence, timer, repetition-aware)
 import time
 import chess
 
@@ -18,7 +20,15 @@ class SearchTimeout(Exception):
     pass
 
 
+# ---------- evaluation weights (hand-picked, tune by self-play) ----------
+DEVELOPMENT_BONUS = 12   # per knight/bishop that has left its back rank (full value in the opening)
+SHIELD_NEAR = 9          # per friendly pawn directly in front of the king (3 files wide)
+SHIELD_FAR = 4           # per friendly pawn two squares in front of the king
+
 # ---------- piece-square tables ----------
+# Each table is 64 numbers, written as an 8x8 grid so it looks like a board.
+# Written from WHITE's side: the top row is rank 8, the bottom row is rank 1.
+
 PAWN_BONUS = [
      0,  0,  0,  0,  0,  0,  0,  0,
     50, 50, 50, 50, 50, 50, 50, 50,
@@ -74,6 +84,7 @@ QUEEN_BONUS = [
     -15,-10,-10, -5, -5,-10,-10,-15,
 ]
 
+# The king has TWO tables: hide in the corner early, walk to the centre late.
 KING_MIDDLEGAME = [
     -50,-50,-50,-50,-50,-50,-50,-50,
     -50,-50,-50,-50,-50,-50,-50,-50,
@@ -101,6 +112,8 @@ BONUS_TABLES = {
     chess.ROOK: ROOK_BONUS, chess.QUEEN: QUEEN_BONUS,
 }
 
+# How much each piece counts towards "how far into the middlegame are we".
+# Full starting position = 24 phase points in total.
 PHASE_WEIGHT = {
     chess.PAWN: 0, chess.KNIGHT: 1, chess.BISHOP: 1,
     chess.ROOK: 2, chess.QUEEN: 4, chess.KING: 0,
@@ -112,6 +125,8 @@ def build_tables():
     white, black = {}, {}
     for piece_type, bonus in BONUS_TABLES.items():
         value = PIECE_VALUES[piece_type]
+        # python-chess numbers squares a1=0 ... h8=63 (rank 1 first); our tables are
+        # drawn rank 8 first, so a white piece flips the row with sq ^ 56.
         white[piece_type] = [value + bonus[sq ^ 56] for sq in range(64)]
         black[piece_type] = [value + bonus[sq] for sq in range(64)]
     return white, black
@@ -119,13 +134,46 @@ def build_tables():
 
 WHITE_TABLE, BLACK_TABLE = build_tables()
 
+# Bitboard masks (one 64-bit integer = a set of squares).
+NOT_RANK_1 = chess.BB_ALL ^ chess.BB_RANK_1     # every square except the white back rank
+NOT_RANK_8 = chess.BB_ALL ^ chess.BB_RANK_8     # every square except the black back rank
+
+
+def build_shield_masks():
+    """Runs ONCE at load. For every possible king square, the squares where a friendly
+    pawn would shield it: 'near' = 1 square in front, 'far' = 2 squares in front,
+    on the king's file and the two neighbouring files."""
+    white_near, white_far, black_near, black_far = [], [], [], []
+    for sq in range(64):
+        f, r = chess.square_file(sq), chess.square_rank(sq)
+        wn = wf = bn = bf = 0
+        for ff in (f - 1, f, f + 1):
+            if 0 <= ff <= 7:
+                if r + 1 <= 7:
+                    wn |= chess.BB_SQUARES[chess.square(ff, r + 1)]
+                if r + 2 <= 7:
+                    wf |= chess.BB_SQUARES[chess.square(ff, r + 2)]
+                if r - 1 >= 0:
+                    bn |= chess.BB_SQUARES[chess.square(ff, r - 1)]
+                if r - 2 >= 0:
+                    bf |= chess.BB_SQUARES[chess.square(ff, r - 2)]
+        white_near.append(wn)
+        white_far.append(wf)
+        black_near.append(bn)
+        black_far.append(bf)
+    return white_near, white_far, black_near, black_far
+
+
+WHITE_SHIELD_NEAR, WHITE_SHIELD_FAR, BLACK_SHIELD_NEAR, BLACK_SHIELD_FAR = build_shield_masks()
 
 EVAL_PIECES = (chess.PAWN, chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN)
 
 
 def evaluate(board: chess.Board) -> int:
-    score = 0            # from WHITE's point of view first
-    phase = 0
+    score = 0            # counted from WHITE's point of view first
+    phase = 0            # how many "phase points" of non-pawn material are left
+    white_pawns = black_pawns = 0
+    white_minors = black_minors = 0      # knights + bishops, as bitboards
 
     for pt in EVAL_PIECES:
         # a bitboard is one 64-bit integer: bit i is set if a piece of this kind is on square i
@@ -138,26 +186,50 @@ def evaluate(board: chess.Board) -> int:
         for sq in chess.scan_forward(black_mask):
             score -= black_table[sq]
         phase += PHASE_WEIGHT[pt] * (white_mask.bit_count() + black_mask.bit_count())
+        if pt == chess.PAWN:
+            white_pawns, black_pawns = white_mask, black_mask
+        elif pt == chess.KNIGHT or pt == chess.BISHOP:
+            white_minors |= white_mask
+            black_minors |= black_mask
 
-    if phase > 24:
+    if phase > 24:       # promotions can push the count above the starting 24
         phase = 24
 
+    # --- NEW: development. Count minor pieces that have left their own back rank.
+    # Computed per side and scaled by phase, so the opening matters most and the term
+    # fades as pieces come off. (Per-side keeps the evaluation exactly symmetric.)
+    dev_white = (white_minors & NOT_RANK_1).bit_count()
+    dev_black = (black_minors & NOT_RANK_8).bit_count()
+    score += DEVELOPMENT_BONUS * dev_white * phase // 24
+    score -= DEVELOPMENT_BONUS * dev_black * phase // 24
+
+    # --- kings: blended middlegame/endgame table + NEW pawn shield
     white_king = board.king(chess.WHITE)
     black_king = board.king(chess.BLACK)
     if white_king is not None:
         i = white_king ^ 56
         score += (KING_MIDDLEGAME[i] * phase + KING_ENDGAME[i] * (24 - phase)) // 24
+        shield = (SHIELD_NEAR * (white_pawns & WHITE_SHIELD_NEAR[white_king]).bit_count()
+                  + SHIELD_FAR * (white_pawns & WHITE_SHIELD_FAR[white_king]).bit_count())
+        score += shield * phase // 24
     if black_king is not None:
         i = black_king
         score -= (KING_MIDDLEGAME[i] * phase + KING_ENDGAME[i] * (24 - phase)) // 24
+        shield = (SHIELD_NEAR * (black_pawns & BLACK_SHIELD_NEAR[black_king]).bit_count()
+                  + SHIELD_FAR * (black_pawns & BLACK_SHIELD_FAR[black_king]).bit_count())
+        score -= shield * phase // 24
 
+    # negamax wants the score from the side to move's point of view
     return score if board.turn == chess.WHITE else -score
+
 
 # ---------- move ordering ----------
 def move_score(board, move):
     if board.is_capture(move):
         victim = board.piece_type_at(move.to_square) or chess.PAWN   # en passant
         attacker = board.piece_type_at(move.from_square)
+        # piece types are numbers 1..6 (pawn..king): the x10 makes the victim
+        # always matter more than the attacker (most valuable victim, least valuable attacker)
         return 10 * victim - attacker
     return 0
 
@@ -166,14 +238,14 @@ def ordered_moves(board):
     return sorted(board.legal_moves, key=lambda m: move_score(board, m), reverse=True)
 
 
-def ordered_captures(board):                                          # NEW
+def ordered_captures(board):
     # same idea as ordered_moves, but ONLY capturing moves (incl. en passant)
     return sorted(board.generate_legal_captures(),
                   key=lambda m: move_score(board, m), reverse=True)
 
 
 # ---------- search ----------
-def quiesce(board, alpha, beta):                                      # NEW (whole function)
+def quiesce(board, alpha, beta):
     if time.perf_counter() > DEADLINE:
         raise SearchTimeout
     stand_pat = evaluate(board)          # score if we simply stop capturing here
@@ -202,10 +274,10 @@ def negamax(board, depth, alpha, beta):
         return -MATE
     if board.is_game_over():
         return 0
-    if board.halfmove_clock >= 4 and board.is_repetition(2):          # NEW: a repeat counts as a draw
+    if board.halfmove_clock >= 4 and board.is_repetition(2):   # a repeat counts as a draw
         return 0
     if depth == 0:
-        return quiesce(board, alpha, beta)                            # CHANGED: was evaluate(board)
+        return quiesce(board, alpha, beta)
     best = -MATE
     for move in ordered_moves(board):
         board.push(move)

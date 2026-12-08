@@ -1,1 +1,5 @@
- python play_local.py --vs stockfish-skill0 --games 6 --time 0.25 --stockfish "E:\stockfish-windows-x86-64-universal\stockfish\stockfish-windows-x86-64-universal.exe" 2>&1 | Select-String -NotMatch "depth reached"
+ python play_local.py --vs stockfish-skill0 --games 20 --time 0.25 --stockfish "E:\stockfish-windows-x86-64-universal\stockfish\stockfish-windows-x86-64-universal.exe" 2>&1 | Select-String -NotMatch "depth reached"
+
+  python play_local.py --vs stockfish1500 --games 20 --time 0.25 --stockfish "E:\stockfish-windows-x86-64-universal\stockfish\stockfish-windows-x86-64-universal.exe" 2>&1 | Select-String -NotMatch "depth reached"
+
+  python play_local.py --vs stockfish1320 --games 20 --time 0.25 --stockfish "E:\stockfish-windows-x86-64-universal\stockfish\stockfish-windows-x86-64-universal.exe" 2>&1 | Select-String -NotMatch "depth reached"
