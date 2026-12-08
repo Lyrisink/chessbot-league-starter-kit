@@ -322,5 +322,4 @@ def get_move(board, time_limit):
         while len(board.move_stack) > start_len:
             board.pop()
 
-    print("depth reached:", depth_done)
     return best_move
