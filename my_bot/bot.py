@@ -120,29 +120,30 @@ def build_tables():
 WHITE_TABLE, BLACK_TABLE = build_tables()
 
 
-def evaluate(board: chess.Board) -> int:
-    score = 0
-    phase = 0
-    white_king = None
-    black_king = None
+EVAL_PIECES = (chess.PAWN, chess.KNIGHT, chess.BISHOP, chess.ROOK, chess.QUEEN)
 
-    for sq, piece in board.piece_map().items():
-        piece_type = piece.piece_type
-        if piece_type == chess.KING:
-            if piece.color == chess.WHITE:
-                white_king = sq
-            else:
-                black_king = sq
-            continue
-        phase += PHASE_WEIGHT[piece_type]
-        if piece.color == chess.WHITE:
-            score += WHITE_TABLE[piece_type][sq]
-        else:
-            score -= BLACK_TABLE[piece_type][sq]
+
+def evaluate(board: chess.Board) -> int:
+    score = 0            # from WHITE's point of view first
+    phase = 0
+
+    for pt in EVAL_PIECES:
+        # a bitboard is one 64-bit integer: bit i is set if a piece of this kind is on square i
+        white_mask = board.pieces_mask(pt, chess.WHITE)
+        black_mask = board.pieces_mask(pt, chess.BLACK)
+        white_table = WHITE_TABLE[pt]
+        black_table = BLACK_TABLE[pt]
+        for sq in chess.scan_forward(white_mask):     # walks over the set bits = the squares
+            score += white_table[sq]
+        for sq in chess.scan_forward(black_mask):
+            score -= black_table[sq]
+        phase += PHASE_WEIGHT[pt] * (white_mask.bit_count() + black_mask.bit_count())
 
     if phase > 24:
         phase = 24
 
+    white_king = board.king(chess.WHITE)
+    black_king = board.king(chess.BLACK)
     if white_king is not None:
         i = white_king ^ 56
         score += (KING_MIDDLEGAME[i] * phase + KING_ENDGAME[i] * (24 - phase)) // 24
@@ -151,7 +152,6 @@ def evaluate(board: chess.Board) -> int:
         score -= (KING_MIDDLEGAME[i] * phase + KING_ENDGAME[i] * (24 - phase)) // 24
 
     return score if board.turn == chess.WHITE else -score
-
 
 # ---------- move ordering ----------
 def move_score(board, move):
