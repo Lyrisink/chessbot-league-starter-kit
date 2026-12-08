@@ -10,6 +10,9 @@ Two modes (buttons at the top right):
   * Bot vs bot      -- your bot against random / greedy / level1 / level2 / Stockfish / any .py
   * Play vs my bot  -- you play your bot on the board (drag pieces, or click a piece then a square)
 
+The board header shows which Chess960 position each game started from, and every move plays a
+short wooden "tock" (a heavier one for captures; the Sound tick box under the board turns it off).
+
 Every session is saved automatically as one Markdown file (with all its games as PGN)
 in the "Test Matches" folder inside the kit. Your last settings are remembered in
 arena_settings.json, next to this file.
@@ -27,15 +30,20 @@ import ctypes
 import importlib.util
 import io
 import json
+import math
 import os
 import queue
 import random
 import re
+import shutil
+import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
+import wave
 from datetime import datetime
 from pathlib import Path
 
@@ -114,6 +122,67 @@ class StopRequested(Exception):
     """Raised inside the referee's on_move callback when you press Stop."""
 
 
+# ---------- move sounds (made on the fly, so there are no sound files to ship) ----------
+def write_click(path, body_hz, body_decay, click_gain, body_gain, length, seed):
+    """Synthesises a short wooden 'tock' (a burst of soft noise plus a quickly fading low tone)
+    and saves it as a mono 16-bit WAV file."""
+    rate = 44100
+    rng = random.Random(seed)
+    noise = 0.0
+    frames = bytearray()
+    for i in range(int(rate * length)):
+        t = i / rate
+        noise += 0.30 * (rng.uniform(-1.0, 1.0) - noise)       # low-passed noise = the 'click'
+        s = (click_gain * noise * math.exp(-t / 0.004)
+             + body_gain * math.sin(2 * math.pi * body_hz * t) * math.exp(-t / body_decay)
+             + 0.18 * math.sin(2 * math.pi * body_hz * 4.7 * t) * math.exp(-t / 0.005))
+        frames += struct.pack("<h", int(max(-1.0, min(1.0, s)) * 30000))
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(bytes(frames))
+
+
+class MoveSounds:
+    """A normal 'tock' for a move and a heavier, louder one for a capture."""
+
+    SPECS = {
+        "move": (230, 0.022, 1.2, 0.55, 0.09, 1),
+        "capture": (170, 0.035, 1.8, 0.70, 0.13, 2),
+    }
+
+    def __init__(self):
+        self.files = {}
+        try:
+            folder = Path(tempfile.gettempdir()) / "chessbot_arena_sounds"
+            folder.mkdir(parents=True, exist_ok=True)
+            for name, spec in self.SPECS.items():
+                path = folder / f"{name}.wav"
+                write_click(path, *spec)
+                self.files[name] = path
+        except Exception:
+            self.files = {}          # no sound is better than a crash
+
+    def play(self, name):
+        path = self.files.get(name)
+        if not path:
+            return
+        try:
+            if sys.platform == "win32":
+                import winsound
+                winsound.PlaySound(str(path), winsound.SND_FILENAME | winsound.SND_ASYNC)
+            elif sys.platform == "darwin":
+                subprocess.Popen(["afplay", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            else:
+                for cmd in ("paplay", "aplay"):
+                    if shutil.which(cmd):
+                        subprocess.Popen([cmd, str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        break
+        except Exception:
+            pass
+
+
 class Game:
     """Everything we remember about one game, so it can be replayed and saved."""
 
@@ -161,6 +230,7 @@ class ArenaApp:
         self.preview = chess.Board()
 
         saved = self.load_settings()
+        self.sounds = MoveSounds()
         self.delay_seconds = float(saved.get("delay", 0.3))
         self.base_pieces = self.load_pieces()
         self.piece_cache = {}
@@ -324,6 +394,9 @@ class ArenaApp:
         self.follow_var = tk.BooleanVar(value=True)
         ttk.Checkbutton(nav, text="Follow live game", variable=self.follow_var,
                         style="Board.TCheckbutton", command=self.on_follow_toggle).pack(side="left", padx=(P(14), 0))
+        self.sound_var = tk.BooleanVar(value=saved.get("sound", True))
+        ttk.Checkbutton(nav, text="Sound", variable=self.sound_var,
+                        style="Board.TCheckbutton").pack(side="left", padx=(P(14), 0))
 
         # ----- right: settings, games, moves
         side = ttk.Frame(self.root, style="Side.TFrame", padding=P(16))
@@ -588,6 +661,9 @@ class ArenaApp:
                           font=self.F(11, "bold"))
             text, color = self.bar_status(g, white_side)
             c.create_text(self.x0 + 8 * sq, yc, text=text, anchor="e", fill=color, font=self.F(10))
+        if g is not None and sq >= 48:       # which Chess960 start position this game is from
+            label = f"Game {g.number}  ·  Position #{g.pid}" + ("  (normal chess)" if g.pid == 518 else "")
+            c.create_text(self.x0 + 4 * sq, self.y0 - bh / 2, text=label, fill=MUTED, font=self.F(10))
 
     def bar_status(self, g, white_side):
         if g is None or not g.boards:
@@ -665,6 +741,8 @@ class ArenaApp:
     def fill_details(self, g):
         self.details.delete("1.0", "end")
         text = g.summary + (("\n" + g.error) if g.error else "")
+        if g.number:                                    # (the blank placeholder game has number 0)
+            text = f"Position #{g.pid}\n" + text
         self.details.insert("end", text.strip())
 
     def refresh_view(self):
@@ -713,8 +791,12 @@ class ArenaApp:
         self.refresh_view()
 
     def next_move(self):
+        old = self.view_ply
         self.view_ply += 1
         self.refresh_view()
+        g, _, _ = self.current()                       # current() also keeps view_ply in range
+        if g is not None and self.view_ply == old + 1:   # stepped forward one move: play its sound
+            self.play_move_sound(g.boards[self.view_ply - 1], g.moves[self.view_ply - 1])
 
     def last_move(self):
         self.view_ply = 10 ** 9
@@ -760,6 +842,13 @@ class ArenaApp:
                 self.view_ply = len(g.boards) - 1
             self.fill_move_list(g)
             self.redraw()
+            if self.view_ply == len(g.boards) - 1:       # the board on screen shows this new move
+                self.play_move_sound(before, move)
+
+    def play_move_sound(self, before, move):
+        """The 'tock' for a move; a heavier one for a capture."""
+        if self.sound_var.get():
+            self.sounds.play("capture" if before.is_capture(move) else "move")
 
     def new_game(self, white, black, pid, bottom_white, kind):
         g = Game(len(self.games) + 1, white, black, pid, bottom_white, kind)
@@ -1216,6 +1305,7 @@ class ArenaApp:
         pgn.headers["White"], pgn.headers["Black"] = g.white, g.black
         pgn.headers["Result"] = result
         pgn.headers["Termination"] = reason
+        pgn.headers["Chess960Position"] = str(g.pid)       # same tag the bot-vs-bot games have
         g.pgn = str(pgn)
 
         self.update_game_line(hg["gi"])
@@ -1308,7 +1398,8 @@ class ArenaApp:
                     games=self.games_var.get(), time=self.time_var.get(), variant=self.variant_var.get(),
                     position=self.position_var.get(), seed=self.seed_var.get(),
                     stockfish=self.sf_var.get().strip().strip('"'), delay=round(self.delay_seconds, 2),
-                    mode=self.mode_var.get(), autoflip=self.autoflip_var.get())
+                    mode=self.mode_var.get(), autoflip=self.autoflip_var.get(),
+                    sound=self.sound_var.get())
         try:
             SETTINGS_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
         except Exception:

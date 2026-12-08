@@ -1,14 +1,14 @@
 {
   "me": "C:\\Users\\VICTUS\\OneDrive\\Documents\\Coding\\Comp\\Chessbot\\chessbot-league-starter-kit\\my_bot",
-  "opp": "stockfish1320",
+  "opp": "stockfish1500",
   "play_as": "White",
   "games": "4",
   "time": "0.25",
   "variant": "standard",
-  "position": "518",
+  "position": "758",
   "seed": "",
   "stockfish": "E:\\stockfish-windows-x86-64-universal\\stockfish\\stockfish-windows-x86-64-universal.exe",
   "delay": 0.3,
-  "mode": "human",
+  "mode": "bots",
   "autoflip": true
 }
