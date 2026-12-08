@@ -19,19 +19,15 @@ class SearchTimeout(Exception):
 
 
 # ---------- piece-square tables ----------
-# Each table is 64 numbers, written as an 8x8 grid so it looks like a board.
-# Written from WHITE's side: the top row is rank 8, the bottom row is rank 1.
-# The number is a bonus (+) or penalty (-) for a piece standing on that square.
-
 PAWN_BONUS = [
-     0,  0,  0,  0,  0,  0,  0,  0,     # rank 8 (pawns never stand here)
-    50, 50, 50, 50, 50, 50, 50, 50,     # rank 7: about to promote
-    25, 25, 25, 30, 30, 25, 25, 25,     # rank 6
-    10, 10, 15, 25, 25, 15, 10, 10,     # rank 5
-     5,  5, 10, 20, 20, 10,  5,  5,     # rank 4
-     2,  3,  5, 10, 10,  5,  3,  2,     # rank 3
-     0,  0,  0, -5, -5,  0,  0,  0,     # rank 2: nudge d/e pawns to move
-     0,  0,  0,  0,  0,  0,  0,  0,     # rank 1 (pawns never stand here)
+     0,  0,  0,  0,  0,  0,  0,  0,
+    50, 50, 50, 50, 50, 50, 50, 50,
+    25, 25, 25, 30, 30, 25, 25, 25,
+    10, 10, 15, 25, 25, 15, 10, 10,
+     5,  5, 10, 20, 20, 10,  5,  5,
+     2,  3,  5, 10, 10,  5,  3,  2,
+     0,  0,  0, -5, -5,  0,  0,  0,
+     0,  0,  0,  0,  0,  0,  0,  0,
 ]
 
 KNIGHT_BONUS = [
@@ -58,7 +54,7 @@ BISHOP_BONUS = [
 
 ROOK_BONUS = [
       0,  0,  0,  0,  0,  0,  0,  0,
-     12, 12, 12, 12, 12, 12, 12, 12,    # rank 7: rooks love the 7th
+     12, 12, 12, 12, 12, 12, 12, 12,
      -5,  0,  0,  0,  0,  0,  0, -5,
      -5,  0,  0,  0,  0,  0,  0, -5,
      -5,  0,  0,  0,  0,  0,  0, -5,
@@ -78,7 +74,6 @@ QUEEN_BONUS = [
     -15,-10,-10, -5, -5,-10,-10,-15,
 ]
 
-# The king has TWO tables: hide in the corner early, walk to the centre late.
 KING_MIDDLEGAME = [
     -50,-50,-50,-50,-50,-50,-50,-50,
     -50,-50,-50,-50,-50,-50,-50,-50,
@@ -87,7 +82,7 @@ KING_MIDDLEGAME = [
     -30,-30,-35,-40,-40,-35,-30,-30,
     -20,-20,-25,-30,-30,-25,-20,-20,
      -5, -5,-10,-15,-15,-10, -5, -5,
-     10, 15, 15, -5, -5,  5, 20, 10,    # c1 and g1 are where castling puts the king
+     10, 15, 15, -5, -5,  5, 20, 10,
 ]
 
 KING_ENDGAME = [
@@ -106,8 +101,6 @@ BONUS_TABLES = {
     chess.ROOK: ROOK_BONUS, chess.QUEEN: QUEEN_BONUS,
 }
 
-# How much each piece counts towards "how far into the middlegame are we".
-# Full starting position = 2 knights + 2 bishops + 2 rooks + 1 queen per side = 24 in total.
 PHASE_WEIGHT = {
     chess.PAWN: 0, chess.KNIGHT: 1, chess.BISHOP: 1,
     chess.ROOK: 2, chess.QUEEN: 4, chess.KING: 0,
@@ -119,10 +112,7 @@ def build_tables():
     white, black = {}, {}
     for piece_type, bonus in BONUS_TABLES.items():
         value = PIECE_VALUES[piece_type]
-        # python-chess numbers squares a1=0 ... h1=7, a2=8 ... h8=63 (rank 1 first).
-        # Our tables are written rank 8 first, so a white piece flips the row: sq ^ 56.
         white[piece_type] = [value + bonus[sq ^ 56] for sq in range(64)]
-        # A black piece sees the board upside down, so its table needs no flip.
         black[piece_type] = [value + bonus[sq] for sq in range(64)]
     return white, black
 
@@ -131,8 +121,8 @@ WHITE_TABLE, BLACK_TABLE = build_tables()
 
 
 def evaluate(board: chess.Board) -> int:
-    score = 0            # counted from WHITE's point of view first
-    phase = 0            # how many "phase points" of non-pawn material are left
+    score = 0
+    phase = 0
     white_king = None
     black_king = None
 
@@ -150,10 +140,9 @@ def evaluate(board: chess.Board) -> int:
         else:
             score -= BLACK_TABLE[piece_type][sq]
 
-    if phase > 24:       # promotions can push the count above the starting 24
+    if phase > 24:
         phase = 24
 
-    # Blend the two king tables: phase 24 = pure middlegame, phase 0 = pure endgame.
     if white_king is not None:
         i = white_king ^ 56
         score += (KING_MIDDLEGAME[i] * phase + KING_ENDGAME[i] * (24 - phase)) // 24
@@ -161,7 +150,6 @@ def evaluate(board: chess.Board) -> int:
         i = black_king
         score -= (KING_MIDDLEGAME[i] * phase + KING_ENDGAME[i] * (24 - phase)) // 24
 
-    # negamax wants the score from the side to move's point of view
     return score if board.turn == chess.WHITE else -score
 
 
@@ -170,8 +158,6 @@ def move_score(board, move):
     if board.is_capture(move):
         victim = board.piece_type_at(move.to_square) or chess.PAWN   # en passant
         attacker = board.piece_type_at(move.from_square)
-        # piece types are numbers 1..6 (pawn..king): the x10 makes the victim
-        # always matter more than the attacker (most valuable victim, least valuable attacker)
         return 10 * victim - attacker
     return 0
 
@@ -180,7 +166,35 @@ def ordered_moves(board):
     return sorted(board.legal_moves, key=lambda m: move_score(board, m), reverse=True)
 
 
+def ordered_captures(board):                                          # NEW
+    # same idea as ordered_moves, but ONLY capturing moves (incl. en passant)
+    return sorted(board.generate_legal_captures(),
+                  key=lambda m: move_score(board, m), reverse=True)
+
+
 # ---------- search ----------
+def quiesce(board, alpha, beta):                                      # NEW (whole function)
+    if time.perf_counter() > DEADLINE:
+        raise SearchTimeout
+    stand_pat = evaluate(board)          # score if we simply stop capturing here
+    if stand_pat >= beta:                # already too good: the parent will never allow this
+        return stand_pat
+    if stand_pat > alpha:
+        alpha = stand_pat
+    best = stand_pat
+    for move in ordered_captures(board):
+        board.push(move)
+        score = -quiesce(board, -beta, -alpha)
+        board.pop()
+        if score > best:
+            best = score
+        if best > alpha:
+            alpha = best
+        if alpha >= beta:
+            break
+    return best
+
+
 def negamax(board, depth, alpha, beta):
     if time.perf_counter() > DEADLINE:
         raise SearchTimeout
@@ -188,8 +202,10 @@ def negamax(board, depth, alpha, beta):
         return -MATE
     if board.is_game_over():
         return 0
+    if board.halfmove_clock >= 4 and board.is_repetition(2):          # NEW: a repeat counts as a draw
+        return 0
     if depth == 0:
-        return evaluate(board)
+        return quiesce(board, alpha, beta)                            # CHANGED: was evaluate(board)
     best = -MATE
     for move in ordered_moves(board):
         board.push(move)
