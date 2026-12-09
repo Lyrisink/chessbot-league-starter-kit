@@ -1,5 +1,5 @@
-# Chessbot League bot -- v8: transposition table (+ v7: smarter move ordering, check extension, faster mates)
-# (v6 evaluation unchanged; search: iterative deepening + negamax/alpha-beta + quiescence + transposition table)
+# Chessbot League bot -- v9: null-move pruning (+ v8: transposition table, v7: trimmed per-node checks)
+# (v6 evaluation unchanged; search: iterative deepening + negamax/alpha-beta + quiescence + transposition table + null-move pruning)
 import time
 import chess
 
@@ -17,6 +17,14 @@ DEADLINE = 0.0
 MAX_PLY = 64             # size of the killer table (no search line gets this deep in 0.25 s)
 EXTEND_UNTIL_PLY = 8     # check extension is switched off deeper than this, so it cannot run away
 
+# ---------- null-move pruning (NEW in v9) ----------
+# Idea: if we are ALREADY doing so well that even after passing our turn (a "null move") the
+# opponent still cannot bring us below beta, then the real moves will surely do at least as well,
+# so we can stop searching this node right away. We check this with a cheaper, shallower search.
+USE_NULL_MOVE = True     # switch: set False to compare against v8 (A/B testing, fixed_depth.py)
+NULL_MIN_DEPTH = 3       # do not bother with null-move pruning very close to the leaves
+NULL_REDUCTION = 2       # the null-move search is this many plies shallower than a normal one
+
 # ---------- move-ordering scores (bigger = tried earlier) ----------
 CAPTURE_BASE = 1_000_000   # every capture beats every quiet move
 PROMO_BASE = 900_000       # promotions (queen first)
@@ -28,7 +36,7 @@ KILLER_2 = 700_000
 KILLERS = [[None, None] for _ in range(MAX_PLY)]   # KILLERS[ply] = [newest, older]
 HISTORY = [[0] * 4096, [0] * 4096]                 # HISTORY[colour][from_square*64 + to_square]
 
-# ---------- transposition table (NEW in v8) ----------
+# ---------- transposition table ----------
 # A memory of positions we have already searched. If the same position shows up again (reached by
 # a different move order = a "transposition"), we reuse the old answer instead of searching again.
 # Unlike KILLERS/HISTORY this is NOT wiped every move: positions from the last move's search are
@@ -344,7 +352,8 @@ def quiesce(board, alpha, beta):
     return best
 
 
-def negamax(board, depth, alpha, beta, ply):
+def negamax(board, depth, alpha, beta, ply, allow_null=True):
+    # allow_null is False only for the reply to a null move, so we never pass twice in a row
     if time.perf_counter() > DEADLINE:
         raise SearchTimeout
 
@@ -383,12 +392,34 @@ def negamax(board, depth, alpha, beta, ply):
                 if tt_flag == UPPER and tt_score <= alpha:   # "at most X", and X is already too low to matter
                     return tt_score
 
+        # --- NEW in v9: null-move pruning ---
+        # Conditions (each one protects against a known failure):
+        #   allow_null           : no two null moves in a row
+        #   not in_check         : passing while in check is illegal (the king would be captured)
+        #   depth >= NULL_MIN_DEPTH : too close to the leaves, the saving is not worth the risk
+        #   abs(beta) < MATE_BOUND  : do not prune when the window is about forced mates
+        #   side to move has a piece other than pawns/king: ZUGZWANG guard. With only pawns and
+        #       king, passing can really be BETTER than any move, and the idea breaks down.
+        #   evaluate >= beta     : only try it when we already look good enough to cut
+        if (USE_NULL_MOVE and allow_null and not in_check and depth >= NULL_MIN_DEPTH
+                and abs(beta) < MATE_BOUND
+                and board.occupied_co[board.turn] & ~(board.pawns | board.kings)
+                and evaluate(board) >= beta):
+            reduction = NULL_REDUCTION + (1 if depth >= 6 else 0)   # a bit deeper nodes: reduce more
+            board.push(chess.Move.null())                           # "pass": the opponent moves twice
+            score = -negamax(board, depth - 1 - reduction, -beta, -beta + 1, ply + 1, False)
+            board.pop()
+            if score >= beta:                                       # even after passing we are above beta
+                # a mate score from a reduced search cannot be trusted, so return beta instead
+                return beta if score >= MATE_BOUND else score
+
         moves = ordered_moves(board, ply, tt_move)  # generated ONCE; an empty list means the game is over
         if not moves:
             return -MATE + ply if in_check else 0   # mated sooner is worse: prefers the FASTEST mate
     else:
         # original rule-agnostic path (used for non-standard boards): no transposition table here,
-        # because we cannot be sure the position key captures everything a rule variant cares about
+        # because we cannot be sure the position key captures everything a rule variant cares about.
+        # No null-move pruning here either: a rule variant may change what "passing" means.
         key = None
         if board.is_checkmate():
             return -MATE + ply
