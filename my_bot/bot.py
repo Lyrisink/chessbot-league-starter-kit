@@ -1,5 +1,5 @@
-# Chessbot League bot -- v6: development bonus + king pawn-shield
-# (search: iterative deepening + negamax/alpha-beta + quiescence, timer, repetition-aware)
+# Chessbot League bot -- v8: transposition table (+ v7: smarter move ordering, check extension, faster mates)
+# (v6 evaluation unchanged; search: iterative deepening + negamax/alpha-beta + quiescence + transposition table)
 import time
 import chess
 
@@ -12,8 +12,32 @@ MATE = 100000
 
 # ---------- search / timing ----------
 MAX_DEPTH = 50
-TIME_FRACTION = 0.7
+TIME_FRACTION = 0.65     # was 0.7: the referee's clock also counts rebuilding the board, so keep a margin
 DEADLINE = 0.0
+MAX_PLY = 64             # size of the killer table (no search line gets this deep in 0.25 s)
+EXTEND_UNTIL_PLY = 8     # check extension is switched off deeper than this, so it cannot run away
+
+# ---------- move-ordering scores (bigger = tried earlier) ----------
+CAPTURE_BASE = 1_000_000   # every capture beats every quiet move
+PROMO_BASE = 900_000       # promotions (queen first)
+KILLER_1 = 800_000         # quiet moves that caused a cutoff at this same ply recently
+KILLER_2 = 700_000
+# quiet moves without a killer status are ranked by HISTORY, which stays far below 700_000
+
+# Both tables are re-created at the start of every get_move (see below).
+KILLERS = [[None, None] for _ in range(MAX_PLY)]   # KILLERS[ply] = [newest, older]
+HISTORY = [[0] * 4096, [0] * 4096]                 # HISTORY[colour][from_square*64 + to_square]
+
+# ---------- transposition table (NEW in v8) ----------
+# A memory of positions we have already searched. If the same position shows up again (reached by
+# a different move order = a "transposition"), we reuse the old answer instead of searching again.
+# Unlike KILLERS/HISTORY this is NOT wiped every move: positions from the last move's search are
+# often still useful. It is only emptied when it grows past TT_MAX_ENTRIES (to cap memory).
+TT = {}                    # TT[position_hash] = (depth, flag, score, best_move)
+TT_MAX_ENTRIES = 300_000
+EXACT, LOWER, UPPER = 0, 1, 2   # what a stored score means: the exact value / "at least" / "at most"
+TT_MOVE = 2_000_000        # move-ordering score of the remembered best move: tried before everything
+MATE_BOUND = MATE - 100    # any score beyond this means "a forced mate was found"
 
 
 class SearchTimeout(Exception):
@@ -224,27 +248,80 @@ def evaluate(board: chess.Board) -> int:
 
 
 # ---------- move ordering ----------
-def move_score(board, move):
-    if board.is_capture(move):
-        victim = board.piece_type_at(move.to_square) or chess.PAWN   # en passant
-        attacker = board.piece_type_at(move.from_square)
-        # piece types are numbers 1..6 (pawn..king): the x10 makes the victim
-        # always matter more than the attacker (most valuable victim, least valuable attacker)
-        return 10 * victim - attacker
-    return 0
-
-
-def ordered_moves(board):
-    return sorted(board.legal_moves, key=lambda m: move_score(board, m), reverse=True)
+def ordered_moves(board, ply, tt_move=None):
+    """All legal moves, best-looking first:
+       table move > captures (victim first) > promotions > killer moves > quiet moves by history score."""
+    k1, k2 = KILLERS[ply]
+    hist = HISTORY[board.turn]
+    scored = []
+    for move in board.legal_moves:
+        if move == tt_move:
+            s = TT_MOVE                                    # the move the table remembers as best here
+        elif board.is_capture(move):
+            victim = board.piece_type_at(move.to_square) or chess.PAWN   # en passant
+            attacker = board.piece_type_at(move.from_square)
+            s = CAPTURE_BASE + 10 * victim - attacker      # most valuable victim, least valuable attacker
+        elif move.promotion:
+            s = PROMO_BASE + move.promotion
+        elif move == k1:
+            s = KILLER_1
+        elif move == k2:
+            s = KILLER_2
+        else:
+            s = hist[move.from_square * 64 + move.to_square]
+        scored.append((s, move))
+    scored.sort(key=lambda pair: pair[0], reverse=True)    # key on the score only (Move objects can't be compared)
+    return [move for _, move in scored]
 
 
 def ordered_captures(board):
-    # same idea as ordered_moves, but ONLY capturing moves (incl. en passant)
-    return sorted(board.generate_legal_captures(),
-                  key=lambda m: move_score(board, m), reverse=True)
+    # same idea, but ONLY capturing moves (incl. en passant); used by quiescence search
+    def key(m):
+        victim = board.piece_type_at(m.to_square) or chess.PAWN
+        return 10 * victim - board.piece_type_at(m.from_square)
+    return sorted(board.generate_legal_captures(), key=key, reverse=True)
+
+
+def remember_good_quiet_move(board, move, ply, depth):
+    """Called when a quiet (non-capture) move caused a beta cutoff."""
+    if board.is_capture(move):
+        return
+    killers = KILLERS[ply]
+    if killers[0] != move:
+        killers[1] = killers[0]
+        killers[0] = move
+    HISTORY[board.turn][move.from_square * 64 + move.to_square] += depth * depth
+
+
+# ---------- transposition-table helpers ----------
+# Mate scores are stored as "mate in N moves from THIS position", not "from the root", because
+# the same position can be reached at different plies. These two functions convert back and forth.
+def score_to_tt(score, ply):
+    if score > MATE_BOUND:
+        return score + ply
+    if score < -MATE_BOUND:
+        return score - ply
+    return score
+
+
+def score_from_tt(score, ply):
+    if score > MATE_BOUND:
+        return score - ply
+    if score < -MATE_BOUND:
+        return score + ply
+    return score
 
 
 # ---------- search ----------
+# FAST_RULES is True when the board is a plain chess.Board (standard rules). Then we may use
+# shortcuts that assume standard chess (no legal moves = mate or stalemate). For any other board
+# class (e.g. the finals' rule variant) the bot falls back to the original rule-agnostic checks.
+FAST_RULES = True
+LOW_MATERIAL_PIECES = 10    # tests that need extra work (stalemate at a leaf, insufficient material)
+                            # only run when at most this many pieces are on the board
+_WARNED = False
+
+
 def quiesce(board, alpha, beta):
     if time.perf_counter() > DEADLINE:
         raise SearchTimeout
@@ -267,59 +344,141 @@ def quiesce(board, alpha, beta):
     return best
 
 
-def negamax(board, depth, alpha, beta):
+def negamax(board, depth, alpha, beta, ply):
     if time.perf_counter() > DEADLINE:
         raise SearchTimeout
-    if board.is_checkmate():
-        return -MATE
-    if board.is_game_over():
-        return 0
-    if board.halfmove_clock >= 4 and board.is_repetition(2):   # a repeat counts as a draw
-        return 0
-    if depth == 0:
-        return quiesce(board, alpha, beta)
+
+    if FAST_RULES:
+        # Cheap tests first. The old code called is_checkmate() and is_game_over() at every node;
+        # each one re-did is_check() and started a move generator (about 16% of all the time).
+        if board.halfmove_clock >= 4 and board.is_repetition(2):   # a repeat counts as a draw
+            return 0
+        in_check = board.is_check()
+        if in_check and ply < EXTEND_UNTIL_PLY:
+            depth += 1                     # check extension: look one move deeper when in check
+        few_pieces = board.occupied.bit_count() <= LOW_MATERIAL_PIECES
+        if few_pieces and board.is_insufficient_material():
+            return 0
+        if depth <= 0:
+            if in_check:
+                # only reachable deeper than EXTEND_UNTIL_PLY (no extension there): just don't miss a mate
+                if not any(board.generate_legal_moves()):
+                    return -MATE + ply
+            elif few_pieces and not any(board.generate_legal_moves()):
+                return 0                   # stalemate (only tested when few pieces are left)
+            return quiesce(board, alpha, beta)
+
+        # --- transposition table lookup (only here: standard rules, and not at quiescence leaves) ---
+        key = hash(board._transposition_key())   # same position (pieces, turn, castling, en passant) = same key
+        tt_move = None
+        entry = TT.get(key)
+        if entry is not None:
+            tt_depth, tt_flag, tt_score, tt_move = entry
+            if tt_depth >= depth:              # it was searched at least as deeply as we need now
+                tt_score = score_from_tt(tt_score, ply)
+                if tt_flag == EXACT:
+                    return tt_score
+                if tt_flag == LOWER and tt_score >= beta:    # "at least X", and X already refutes this line
+                    return tt_score
+                if tt_flag == UPPER and tt_score <= alpha:   # "at most X", and X is already too low to matter
+                    return tt_score
+
+        moves = ordered_moves(board, ply, tt_move)  # generated ONCE; an empty list means the game is over
+        if not moves:
+            return -MATE + ply if in_check else 0   # mated sooner is worse: prefers the FASTEST mate
+    else:
+        # original rule-agnostic path (used for non-standard boards): no transposition table here,
+        # because we cannot be sure the position key captures everything a rule variant cares about
+        key = None
+        if board.is_checkmate():
+            return -MATE + ply
+        if board.is_game_over():
+            return 0
+        if board.halfmove_clock >= 4 and board.is_repetition(2):
+            return 0
+        if ply < EXTEND_UNTIL_PLY and board.is_check():
+            depth += 1
+        if depth <= 0:
+            return quiesce(board, alpha, beta)
+        moves = ordered_moves(board, ply)
+
     best = -MATE
-    for move in ordered_moves(board):
+    best_move = None
+    original_alpha = alpha                 # remembered so we can tell afterwards what kind of result this is
+    for move in moves:
         board.push(move)
-        score = -negamax(board, depth - 1, -beta, -alpha)
+        score = -negamax(board, depth - 1, -beta, -alpha, ply + 1)
         board.pop()
         if score > best:
             best = score
+            best_move = move
         if best > alpha:
             alpha = best
         if alpha >= beta:
+            remember_good_quiet_move(board, move, ply, depth)
             break
+
+    # --- store the result in the transposition table (only reached if the search was not cut by time) ---
+    if key is not None:
+        if best <= original_alpha:
+            flag = UPPER                   # nothing beat alpha: the true value is AT MOST best
+        elif best >= beta:
+            flag = LOWER                   # cutoff: the true value is AT LEAST best
+        else:
+            flag = EXACT                   # strictly between alpha and beta: best is the true value
+        old = TT.get(key)
+        if old is None or depth >= old[0]: # never overwrite a deeper search with a shallower one
+            if len(TT) >= TT_MAX_ENTRIES:
+                TT.clear()
+            TT[key] = (depth, flag, score_to_tt(best, ply), best_move if flag != UPPER else None)
     return best
 
 
 def get_move(board, time_limit):
-    global DEADLINE
+    global DEADLINE, FAST_RULES, _WARNED
     DEADLINE = time.perf_counter() + time_limit * TIME_FRACTION
 
+    # fast shortcuts only for the plain chess.Board; any variant board takes the safe path
+    FAST_RULES = type(board) is chess.Board
+    if not FAST_RULES and not _WARNED:
+        print("bot: non-standard board class -> using the slow rule-agnostic path")
+        _WARNED = True
+
+    # fresh ordering memory for this move
+    for entry in KILLERS:
+        entry[0] = entry[1] = None
+    HISTORY[0] = [0] * 4096
+    HISTORY[1] = [0] * 4096
+
     start_len = len(board.move_stack)
-    moves = ordered_moves(board)
+    moves = ordered_moves(board, 0)
     best_move = moves[0]
     if len(moves) == 1:
         return best_move
 
-    depth_done = 0
+    depth_best = None
     try:
         for depth in range(1, MAX_DEPTH + 1):
             alpha, beta = -MATE - 1, MATE + 1
             depth_best = None
             for move in moves:
                 board.push(move)
-                score = -negamax(board, depth - 1, -beta, -alpha)
+                score = -negamax(board, depth - 1, -beta, -alpha, 1)
                 board.pop()
                 if score > alpha:
                     alpha = score
                     depth_best = move
             best_move = depth_best
-            depth_done = depth
             moves.remove(best_move)
             moves.insert(0, best_move)
+            if alpha > MATE - 100:         # a forced mate is already found: no need to search deeper
+                break
     except SearchTimeout:
         while len(board.move_stack) > start_len:
             board.pop()
+        # time ran out in the middle of a depth. depth_best is the best move among those
+        # already searched at this depth (the previous best move was searched first), so use it.
+        if depth_best is not None:
+            best_move = depth_best
 
     return best_move
