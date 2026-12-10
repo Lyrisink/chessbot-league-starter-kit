@@ -1,5 +1,5 @@
-# Chessbot League bot -- v9: null-move pruning (+ v8: transposition table, v7: trimmed per-node checks)
-# (v6 evaluation unchanged; search: iterative deepening + negamax/alpha-beta + quiescence + transposition table + null-move pruning)
+# Chessbot League bot -- v11: leaner quiescence search (+ v10: PVS + LMR, v9: null-move pruning, v8: transposition table, v7: trimmed checks)
+# (v6 evaluation unchanged; search: iterative deepening + negamax/alpha-beta + quiescence (delta + losing-capture pruning) + TT + null-move + PVS + LMR)
 import time
 import chess
 
@@ -17,13 +17,38 @@ DEADLINE = 0.0
 MAX_PLY = 64             # size of the killer table (no search line gets this deep in 0.25 s)
 EXTEND_UNTIL_PLY = 8     # check extension is switched off deeper than this, so it cannot run away
 
-# ---------- null-move pruning (NEW in v9) ----------
+# ---------- null-move pruning (v9) ----------
 # Idea: if we are ALREADY doing so well that even after passing our turn (a "null move") the
 # opponent still cannot bring us below beta, then the real moves will surely do at least as well,
 # so we can stop searching this node right away. We check this with a cheaper, shallower search.
 USE_NULL_MOVE = True     # switch: set False to compare against v8 (A/B testing, fixed_depth.py)
 NULL_MIN_DEPTH = 3       # do not bother with null-move pruning very close to the leaves
 NULL_REDUCTION = 2       # the null-move search is this many plies shallower than a normal one
+
+# ---------- principal variation search + late-move reductions (NEW in v10) ----------
+# PVS: after the FIRST move of a node (the one we think is best) we search every other move with a
+#      "null window" (alpha, alpha+1). That window only answers "is this move better than the best
+#      so far, yes or no?", which is much cheaper than finding its exact score. Only if the answer
+#      is yes do we search it again with the full window to get the real score.
+# LMR: moves late in the ordered list are usually bad, so we first look at them one ply SHALLOWER.
+#      If such a move still beats alpha (a surprise), we search it again at full depth.
+USE_PVS = True           # switch: False = every move gets the full window (like v9)
+USE_LMR = True           # switch: False = no reductions (needs USE_PVS, because it uses the null window)
+LMR_MIN_DEPTH = 3        # no reductions close to the leaves
+LMR_MIN_MOVES = 4        # the first 3 moves (table move, captures, killers...) are never reduced
+
+# ---------- leaner quiescence search (NEW in v11) ----------
+# Profiling the fixed-depth runs showed that about 70% of all calls are quiescence nodes, so that is
+# where cheap pruning pays most. At a quiescence node we only look at captures, and we now skip two
+# kinds of captures that almost never matter:
+#   1) DELTA PRUNING: the capture wins a piece worth V, but even stand_pat + V + a safety margin is
+#      still below alpha. Nothing we capture here can rescue the position, so do not look at it.
+#   2) LOSING CAPTURES ("SEE-lite"): a bigger piece takes a clearly smaller one on a square the
+#      opponent still guards (e.g. rook takes a defended pawn). It just loses material, so skip it.
+# Promotions are never pruned, and both rules are off on non-standard boards (FAST_RULES False).
+USE_QPRUNE = False        # switch: False = old quiescence (like v10), for A/B testing
+DELTA_MARGIN = 200       # safety margin for delta pruning (about two pawns)
+LOSING_MARGIN = 50       # a capture is "losing" only if victim + this is still worth less than the attacker
 
 # ---------- move-ordering scores (bigger = tried earlier) ----------
 CAPTURE_BASE = 1_000_000   # every capture beats every quiet move
@@ -339,7 +364,39 @@ def quiesce(board, alpha, beta):
     if stand_pat > alpha:
         alpha = stand_pat
     best = stand_pat
-    for move in ordered_captures(board):
+    if not (USE_QPRUNE and FAST_RULES):
+        # old behaviour (v10): try every capture, best victim / cheapest attacker first
+        for move in ordered_captures(board):
+            board.push(move)
+            score = -quiesce(board, -beta, -alpha)
+            board.pop()
+            if score > best:
+                best = score
+            if best > alpha:
+                alpha = best
+            if alpha >= beta:
+                break
+        return best
+
+    # --- NEW in v11: same search, but each capture is checked before we push it ---
+    enemy = not board.turn
+    values = PIECE_VALUES
+    scored = []
+    for move in board.generate_legal_captures():
+        victim = board.piece_type_at(move.to_square) or chess.PAWN      # en passant: empty square, pawn victim
+        attacker = board.piece_type_at(move.from_square)
+        scored.append((10 * victim - attacker, values[victim], values[attacker], move))
+    scored.sort(key=lambda item: item[0], reverse=True)                 # same MVV-LVA order as before
+
+    for _, victim_value, attacker_value, move in scored:
+        if move.promotion is None:
+            # 1) delta pruning: even winning this piece cannot lift us up to alpha
+            if stand_pat + victim_value + DELTA_MARGIN <= alpha:
+                continue
+            # 2) losing capture: a much bigger piece takes a smaller one that is still defended
+            if (victim_value + LOSING_MARGIN < attacker_value
+                    and board.attackers_mask(enemy, move.to_square)):
+                continue
         board.push(move)
         score = -quiesce(board, -beta, -alpha)
         board.pop()
@@ -392,7 +449,7 @@ def negamax(board, depth, alpha, beta, ply, allow_null=True):
                 if tt_flag == UPPER and tt_score <= alpha:   # "at most X", and X is already too low to matter
                     return tt_score
 
-        # --- NEW in v9: null-move pruning ---
+        # --- null-move pruning (v9) ---
         # Conditions (each one protects against a known failure):
         #   allow_null           : no two null moves in a row
         #   not in_check         : passing while in check is illegal (the king would be captured)
@@ -419,8 +476,9 @@ def negamax(board, depth, alpha, beta, ply, allow_null=True):
     else:
         # original rule-agnostic path (used for non-standard boards): no transposition table here,
         # because we cannot be sure the position key captures everything a rule variant cares about.
-        # No null-move pruning here either: a rule variant may change what "passing" means.
+        # No null-move pruning and no LMR here either: a rule variant may change what they assume.
         key = None
+        in_check = False
         if board.is_checkmate():
             return -MATE + ply
         if board.is_game_over():
@@ -436,10 +494,34 @@ def negamax(board, depth, alpha, beta, ply, allow_null=True):
     best = -MATE
     best_move = None
     original_alpha = alpha                 # remembered so we can tell afterwards what kind of result this is
+    moves_searched = 0                     # how many moves of this node we have already searched
+    k1, k2 = KILLERS[ply]
+    use_lmr = USE_LMR and USE_PVS and FAST_RULES and not in_check and depth >= LMR_MIN_DEPTH
     for move in moves:
+        # decide BEFORE pushing whether this is a quiet move (LMR only reduces quiet moves)
+        is_quiet = (not board.is_capture(move)) and move.promotion is None
         board.push(move)
-        score = -negamax(board, depth - 1, -beta, -alpha, ply + 1)
+
+        if moves_searched == 0 or not USE_PVS:
+            # first move (or PVS switched off): normal full-window search
+            score = -negamax(board, depth - 1, -beta, -alpha, ply + 1)
+        else:
+            # --- NEW in v10: PVS with late-move reductions ---
+            reduction = 0
+            if (use_lmr and moves_searched >= LMR_MIN_MOVES and is_quiet
+                    and move != k1 and move != k2 and not board.is_check()):
+                reduction = 1 + (1 if (depth >= 6 and moves_searched >= 8) else 0)
+            # 1) null-window search (possibly reduced): "does this move beat alpha at all?"
+            score = -negamax(board, depth - 1 - reduction, -alpha - 1, -alpha, ply + 1)
+            # 2) if a REDUCED search says yes, do not trust it: same null window, full depth
+            if score > alpha and reduction > 0:
+                score = -negamax(board, depth - 1, -alpha - 1, -alpha, ply + 1)
+            # 3) it really does beat alpha but is not a cutoff: we need its exact score
+            if alpha < score < beta:
+                score = -negamax(board, depth - 1, -beta, -alpha, ply + 1)
+
         board.pop()
+        moves_searched += 1
         if score > best:
             best = score
             best_move = move
@@ -492,9 +574,15 @@ def get_move(board, time_limit):
         for depth in range(1, MAX_DEPTH + 1):
             alpha, beta = -MATE - 1, MATE + 1
             depth_best = None
-            for move in moves:
+            for i, move in enumerate(moves):
                 board.push(move)
-                score = -negamax(board, depth - 1, -beta, -alpha, 1)
+                if i == 0 or not USE_PVS:
+                    score = -negamax(board, depth - 1, -beta, -alpha, 1)
+                else:
+                    # PVS at the root too: first test with a null window, re-search only if it beats alpha
+                    score = -negamax(board, depth - 1, -alpha - 1, -alpha, 1)
+                    if score > alpha:
+                        score = -negamax(board, depth - 1, -beta, -alpha, 1)
                 board.pop()
                 if score > alpha:
                     alpha = score
