@@ -4,6 +4,20 @@
 # threats, king safety, endgame scaling), real SEE + fast check filter, deferred TT-move generation,
 # singular extensions, ProbCut, RFP/razoring/futility/LMP/SEE pruning, logarithmic history-modulated LMR,
 # countermove + piece-to/continuation/capture history, aspiration windows, and variant-safe hooks.
+# HOW THIS BOT WORKS
+# get_move() is the entry point. It uses iterative deepening: search 1 move
+# ahead, then 2, then 3... until the time budget is nearly spent, and always
+# keeps the best move of the last finished depth.
+# Each depth runs negamax (a compact form of minimax) with alpha-beta pruning,
+# which skips branches that cannot change the final answer. When depth reaches
+# 0 we call quiesce(), which keeps playing out captures so we never score a
+# position in the middle of an exchange.
+# evaluate() scores a position in centipawns (100 = one pawn) from the side-to-
+# move's point of view.
+# Everything else (transposition table, killers, history, pruning) only makes
+# the search faster or better ordered. None of it changes the rules of chess.
+# File layout: settings > lookup tables > evaluation > move ordering >
+# quiescence > negamax > get_move.
 import math
 import time
 from operator import itemgetter
@@ -20,9 +34,12 @@ MAX_PLY = 64
 TIME_FRACTION = 0.74     # arena-safe cap on the referee's per-move clock
 TIME_MARGIN = 0.055      # always leave at least 55 ms for board rebuild + Python overhead
 MIN_TIME_BUDGET = 0.015
+# Clock time at which the current search must stop (set in get_move).
 DEADLINE = float("inf")
 
 # Power-of-two fixed-size tables: O(1) lookup, bounded RAM, zero dict-clear spikes
+# Stored-score types: EXACT = true score, LOWER = at least this (a beta
+# cutoff), UPPER = at most this.
 EXACT, LOWER, UPPER = 0, 1, 2
 TT_SIZE = 65_536
 TT_MASK = TT_SIZE - 1
@@ -32,6 +49,7 @@ PAWN_CACHE_SIZE = 8_192
 PAWN_CACHE_MASK = PAWN_CACHE_SIZE - 1
 MAX_HIST = 16_384
 
+# Sort key: orders (score, ...) tuples by their score.
 FIRST = itemgetter(0)
 
 # ---------- feature switches (for A/B testing and ablation) ----------
@@ -45,6 +63,8 @@ USE_SINGULAR = True      # extend a TT move that clearly dominates all alternati
 USE_ASPIRATION = True    # narrow root search window around the previous depth's score
 
 
+# Raised deep inside the search when time runs out; get_move catches it and
+# keeps the last good result.
 class SearchTimeout(Exception):
     __slots__ = ()
 
@@ -56,11 +76,16 @@ PACK_SHIFT = 18
 PACK_HALF = 1 << (PACK_SHIFT - 1)
 
 
+# E.g. packScore(10, 20) is ONE integer holding mg=10 and eg=20, so adding two
+# packed values adds both phases.
 def packScore(mg: int, eg: int) -> int:
     return (eg << PACK_SHIFT) + mg
 
 
 # ---------- bitboard constants and precomputed lookup tables ----------
+# A bitboard is a 64-bit integer with one bit per square (bit 0 = a1 ... bit 63
+# = h8). Bitwise AND/OR on whole boards is much faster than looping over
+# squares.
 FULL_BB = 0xFFFFFFFFFFFFFFFF
 NOT_A_FILE = 0xFEFEFEFEFEFEFEFE
 NOT_H_FILE = 0x7F7F7F7F7F7F7F7F
@@ -93,6 +118,8 @@ else:
     KING_ATT = [0] * 64
     DIAG_ATT = DIAG_MASK = FILE_ATT = FILE_MASK = RANK_ATT = RANK_MASK = None
 
+# Per-square lookup tables (index = square 0..63), filled once by
+# buildBitboardTables() below.
 WHITE_PAWN_ATT = [0] * 64
 BLACK_PAWN_ATT = [0] * 64
 WHITE_SHIELD_NEAR = [0] * 64
@@ -232,6 +259,8 @@ SEE_VALUES = (0, 100, 320, 335, 500, 950, 20_000)
 
 # PeSTO-calibrated piece-square tables.
 # Written from WHITE's side: the top row is rank 8, the bottom row is rank 1.
+# A piece-square table (PST) rewards or penalises a piece for standing on a
+# square, e.g. knights like the centre and dislike the rim.
 RAW_PST_MG = {
     chess.PAWN: (
           0,   0,   0,   0,   0,   0,   0,   0,
@@ -468,6 +497,8 @@ THREAT_ROOK_QUEEN = packScore(28, 24)
 THREAT_HANGING = packScore(24, 20)
 
 # Precomputed logarithmic LMR reduction table indexed by [depth][movesSearched]
+# Late-move reduction: the deeper the search and the later the move in the
+# list, the more we shorten it.
 LMR_TABLE = tuple(
     tuple(
         0 if (d < 3 or m < 2) else int(0.72 + math.log(d) * math.log(m) / 2.20)
@@ -479,10 +510,16 @@ LMR_TABLE = tuple(
 # ---------- persistent search tables ----------
 # Fixed-size arrays persist across moves in the same game without unbounded memory growth.
 # History tables are decayed (>> 2) every move instead of wiped so prior ordering knowledge carries over.
+# TT (transposition table) entry = (key, depth, scoreType, score, bestMove,
+# generation). It remembers positions already searched, even when reached by a
+# different move order.
 TT = [None] * TT_SIZE
 EVAL_CACHE = [None] * EVAL_CACHE_SIZE
 PAWN_CACHE = [None] * PAWN_CACHE_SIZE
 
+# Killers = quiet moves that recently caused a cutoff at this ply; tried early
+# in sibling positions. The history tables below count how often a quiet move
+# has been good, and are used to order moves.
 KILLERS = [[None, None] for _ in range(MAX_PLY)]
 HISTORY = [[0] * 4096, [0] * 4096]             # [colour][fromSq * 64 + toSq]
 PIECE_HISTORY = [[0] * 384, [0] * 384]         # [colour][(piece_type - 1) * 64 + toSq]
@@ -493,6 +530,8 @@ COUNTERMOVE = [None] * 384                     # best quiet reply to opponent's 
 EVAL_STACK = [NO_EVAL] * MAX_PLY               # static eval at each ply (for the "improving" check)
 PATH_COUNTS = {}                               # O(1) repetition counter for the current search path
 
+# SEARCH_GEN grows each move so old TT entries can be overwritten; NODES counts
+# positions visited; EXT_LIMIT caps how deep extensions may go.
 SEARCH_GEN = 0
 NODES = 0
 EXT_LIMIT = 12
@@ -508,6 +547,7 @@ IS_KOTH = False
 
 
 # ---------- bitboard helpers, SEE, and fast check filter ----------
+# Returns 1..6 = pawn, knight, bishop, rook, queen, king (0 = empty square).
 def pieceTypeAtBb(board: chess.Board, bb: int) -> int:
     """Faster than board.piece_type_at(sq): checks bitboards directly."""
     if board.pawns & bb:
@@ -541,6 +581,8 @@ def seeGe(board: chess.Board, move: chess.Move, threshold: int) -> bool:
     enemyOcc = occCo[not turn]
 
     pawns = board.pawns
+    # v = value of the piece we capture first (pawn 100 ... king 20000); en
+    # passant counts as a pawn.
     isEp = False
     if toBb & enemyOcc:
         if pawns & toBb:
@@ -618,6 +660,9 @@ def seeGe(board: chess.Board, move: chess.Move, threshold: int) -> bool:
         | ((fileAttSq[occ & fileMaskSq] | rankAttSq[occ & rankMaskSq]) & orthS)
     ) & occ
 
+    # Main loop: the sides take turns recapturing on this square with their
+    # cheapest attacker. `swap` is the running material balance and `res` the
+    # final yes/no answer.
     stm = turn
     res = 1
 
@@ -631,6 +676,8 @@ def seeGe(board: chess.Board, move: chess.Move, threshold: int) -> bool:
 
         res ^= 1
 
+        # Pick the cheapest attacker (pawn, knight, bishop, rook, queen). Once
+        # it is gone, sliders lined up behind it (x-rays) may join the attack.
         bb = stmAtt & pawns
         if bb:
             swap = 100 - swap
@@ -702,6 +749,8 @@ def mightGiveCheck(board: chess.Board, move: chess.Move, enemyKingSq: int) -> bo
     if (board.kings & fromBb) or (fromBb & QUEEN_RAYS[enemyKingSq]):
         return True
 
+    # Otherwise: would the moved piece attack the enemy king from its new
+    # square?
     enemyKingBb = 1 << enemyKingSq
     if board.pawns & fromBb:
         return bool((WHITE_PAWN_ATT[toSq] if board.turn else BLACK_PAWN_ATT[toSq]) & enemyKingBb)
@@ -730,6 +779,8 @@ def mightGiveCheck(board: chess.Board, move: chess.Move, enemyKingSq: int) -> bo
 
 def positionKey(board: chess.Board):
     """Lightweight hashable board key (faster than board._transposition_key())."""
+    # A tuple of bitboards + side to move + castling rights identifies a
+    # position (used for repetition detection and the TT).
     if FAST_RULES:
         return (
             board.pawns, board.knights, board.bishops,
@@ -751,6 +802,8 @@ def positionKey(board: chess.Board):
     )
 
 
+# Score a finished variant game: 0 for a draw, else +/- a mate score (sooner
+# mate = larger magnitude).
 def variantOutcomeScore(board: chess.Board, ply: int) -> int:
     out = board.outcome(claim_draw=False)
     if out is None or out.winner is None:
@@ -762,6 +815,8 @@ def variantOutcomeScore(board: chess.Board, ply: int) -> int:
 # Pawn layouts change rarely across search nodes, so caching purely on (white_pawns, black_pawns)
 # gives a very high hit rate and supplies open-file, attack-span, and passed-pawn bitboards for free.
 def evaluatePawns(wp: int, bp: int) -> tuple:
+    # Cached by pawn layout. Returns the pawn score plus bitboards (attacks,
+    # passed pawns, open files) that evaluate() reuses.
     key = (wp, bp)
     pIdx = hash(key) & PAWN_CACHE_MASK
     cached = PAWN_CACHE[pIdx]
@@ -797,6 +852,8 @@ def evaluatePawns(wp: int, bp: int) -> tuple:
         if bp & EDGE_RANKS:
             total -= prb[0][bp & 255] + prb[7][(bp >> 56) & 255]
 
+    # Squares attacked by each side's pawns (shift diagonally, masking off the
+    # board edges).
     wPAtt = (((wp & NOT_A_FILE) << 7) | ((wp & NOT_H_FILE) << 9)) & FULL_BB
     bPAtt = ((bp & NOT_A_FILE) >> 9) | ((bp & NOT_H_FILE) >> 7)
 
@@ -891,6 +948,8 @@ def evaluate(board: chess.Board) -> int:
     cr = board.castling_rights
     crBits = (1 if (cr & RANK_1) else 0) | (2 if (cr & RANK_8) else 0)
 
+    # Eval cache: the same pieces and castling rights give the same score, so
+    # reuse it. Side to move and the 50-move clock are applied afterwards.
     if FAST_RULES:
         ekey = (pawns, knights, bishops, rooks, queens, kings, wOcc, crBits)
         eIdx = hash(ekey) & EVAL_CACHE_MASK
@@ -902,6 +961,8 @@ def evaluate(board: chess.Board) -> int:
                 score = (score * (100 - hmc)) // 60 if hmc < 100 else 0
             return score + 12
 
+    # Cache miss: compute from scratch. `total` is white-positive; it is
+    # flipped to the side-to-move's view at the end.
     bOcc = board.occupied_co[0]
     occ = board.occupied
 
@@ -922,6 +983,9 @@ def evaluate(board: chess.Board) -> int:
         wpCnt, bpCnt,
     ) = evaluatePawns(wp, bp)
 
+    # phase measures material left (24 = full middlegame, 0 = bare endgame) and
+    # blends the mg/eg scores at the end. The *AttCnt/*AttWt counters add up
+    # attacks on the enemy king's zone.
     phase = 0
     wSafe = ~(wOcc | bPAtt) & FULL_BB
     bSafe = ~(bOcc | wPAtt) & FULL_BB
@@ -1312,6 +1376,9 @@ def evaluate(board: chess.Board) -> int:
                 elif bkSq >= 48:
                     mg += 16
 
+        # Two or more attackers near a king are far more dangerous than one, so
+        # use the quadratic danger table (full value if the attacker has a
+        # queen, half otherwise).
         if wAttCnt >= 2:
             dmg = KING_DANGER[wAttWt if wAttWt < 64 else 63]
             mg += dmg if wQCnt else (dmg >> 1)
@@ -1395,6 +1462,8 @@ def evaluate(board: chess.Board) -> int:
             mg += (CENTER_DIST[bkSq] - CENTER_DIST[wkSq]) * 24
             eg += (CENTER_DIST[bkSq] - CENTER_DIST[wkSq]) * 30
 
+    # Tapered blend: lots of material leans on the middlegame score, little
+    # material on the endgame score.
     if phase > 24:
         phase = 24
     whiteScore = (mg * phase + eg * (24 - phase)) // 24
@@ -1402,6 +1471,8 @@ def evaluate(board: chess.Board) -> int:
     if FAST_RULES:
         EVAL_CACHE[eIdx] = (ekey, whiteScore)
 
+    # Flip to the side-to-move's view; shrink toward 0 as the 50-move draw
+    # nears; +12 is a tempo bonus.
     score = whiteScore if turn else -whiteScore
     hmc = board.halfmove_clock
     if hmc >= 40 and score != 0:
@@ -1421,13 +1492,19 @@ def recordQuietCutoff(
 ) -> None:
     """Rewards the quiet move that caused a beta cutoff (killers, countermove, and gravity
     history) and penalises earlier quiet moves that failed to cut off."""
+    # Killer move: remember it and demote the old killer to the second slot.
     if ply < MAX_PLY and bestMove != KILLERS[ply][0]:
         KILLERS[ply][1] = KILLERS[ply][0]
         KILLERS[ply][0] = bestMove
 
+    # Countermove: remember this as a good reply to the opponent's previous
+    # move.
     if prevIdx >= 0:
         COUNTERMOVE[prevIdx] = bestMove
 
+    # Reward grows with depth^2 (a cutoff at higher depth is stronger
+    # evidence). The (v * bonus) / MAX_HIST 'gravity' term keeps values
+    # bounded.
     bonus = min(450, depth * depth * 12)
     histSide = HISTORY[turn]
     pieceHistSide = PIECE_HISTORY[turn]
@@ -1451,6 +1528,8 @@ def recordQuietCutoff(
         cv = contRow[ptTo]
         contRow[ptTo] = cv + bonus - (cv * bonus) // MAX_HIST
 
+    # Quiet moves tried before the cutoff move did NOT cut off, so they get a
+    # matching penalty.
     for qm, qpt in quietsTried:
         qtsq = qm.to_square
         qhIdx = (qm.from_square << 6) | qtsq
@@ -1515,6 +1594,8 @@ def orderedMoves(
     counterMove = COUNTERMOVE[prevIdx] if prevIdx >= 0 else None
     seeVal = SEE_VALUES
 
+    # Each entry is (priority, isQuiet, attackerType, victimType, move). Higher
+    # priority is searched first.
     scored = []
     for m in moves:
         if m == ttMove:
@@ -1562,6 +1643,8 @@ def orderedMoves(
         isCap = isDirectCap or (toSq == epSq and m.drop is None and att == 1)
         promo = m.promotion
 
+        # Captures/promotions: MVV-LVA (big victim, small attacker first) plus
+        # capture history. SEE separates good captures from losing ones.
         if isCap or promo is not None:
             if isDirectCap:
                 vic = (
@@ -1590,6 +1673,8 @@ def orderedMoves(
             else:
                 scored.append((-500_000 + mvvLva, False, att, vic, m))
         else:
+            # Quiet moves: killers first, then the countermove, then by history
+            # score.
             if m == killer1:
                 scored.append((950_000, True, att, 0, m))
             elif m == killer2:
@@ -1608,6 +1693,8 @@ def orderedMoves(
 
 
 # ---------- transposition-table helpers ----------
+# Mate scores depend on distance from the root, so they are stored relative to
+# the node and converted back when read at another ply.
 def scoreToTT(score: int, ply: int) -> int:
     if score > MATE_BOUND:
         return score + ply
@@ -1637,6 +1724,8 @@ def quiesce(
     Uses TT lookups, delta pruning, and real SEE to skip hopeless captures."""
     global NODES
     NODES += 1
+    # Read the clock only every 16 nodes (cheap); if time is up, abort the
+    # whole search.
     if (NODES & 15) == 0 and time.perf_counter() >= DEADLINE:
         raise SearchTimeout
 
@@ -1709,6 +1798,8 @@ def quiesce(
             TT[ttIdx] = (ttKey, 0, flag, scoreToTT(best, ply), bestM, SEARCH_GEN)
         return best
 
+    # 'Stand pat': the side to move may simply stop capturing, so the static
+    # eval is a floor for the score. If it already beats beta, cut off.
     standPat = evaluate(board)
     if ttHit and not inCheck:
         if (
@@ -1734,6 +1825,8 @@ def quiesce(
     if USE_QPRUNE and FAST_RULES and not promoPawns and standPat + 1060 < alpha:
         return standPat
 
+    # Only captures and queen promotions are searched here; quiet moves are
+    # ignored.
     caps = list(board.generate_legal_captures())
     if promoPawns:
         for m in board.generate_legal_moves(from_mask=promoPawns, to_mask=~board.occupied):
@@ -1842,6 +1935,8 @@ def negamax(
     if (NODES & 15) == 0 and time.perf_counter() >= DEADLINE:
         raise SearchTimeout
 
+    # Negamax: a position's value for me is minus its value for my opponent, so
+    # one function serves both sides.
     if inCheck is None:
         inCheck = board.is_check()
 
@@ -1871,9 +1966,13 @@ def negamax(
                         return 0
                     return (MATE - ply) if out.winner == board.turn else (-MATE + ply)
 
+        # Repetition: a position already seen on the current path is scored as
+        # a draw (0).
         if PATH_COUNTS.get(pkey, 0) >= 1:
             return 0
 
+        # Fifty-move rule, plus a game-length cap. In check with no legal moves
+        # it is checkmate.
         if board.halfmove_clock >= 100 or board.ply() >= 200:
             if not inCheck:
                 return 0
@@ -1891,12 +1990,18 @@ def negamax(
                 if not (board.bishops & LIGHT_SQUARES) or not (board.bishops & DARK_SQUARES):
                     return 0
 
+    # Check extension: when in check, search one ply deeper (replies are
+    # forced, so it is cheap and important).
     if inCheck and ply < EXT_LIMIT:
         depth += 1
 
+    # Horizon reached: use quiescence search instead of scoring a position mid-
+    # capture.
     if depth <= 0:
         return quiesce(board, alpha, beta, ply, 0, inCheck)
 
+    # isPv = principal-variation node (full window). Non-PV nodes can be pruned
+    # more aggressively.
     isPv = (beta - alpha) > 1
     epSq = board.ep_square
     ttKey = pkey if epSq is None else (pkey, epSq)
@@ -1932,6 +2037,8 @@ def negamax(
     if not inCheck:
         staticEval = evaluate(board)
         EVAL_STACK[ply] = staticEval
+        # 'improving' = our eval is better than two plies ago; if so we prune
+        # less.
         if ply >= 2 and EVAL_STACK[ply - 2] != NO_EVAL:
             improving = staticEval > EVAL_STACK[ply - 2]
 
@@ -1945,6 +2052,9 @@ def negamax(
             ):
                 evalScore = ttScore
 
+        # Forward pruning: cheap tests that skip lines which look hopeless or
+        # already too good. Risky, so only at non-PV nodes and never while in
+        # check.
         if excludedMove is None and not isPv and abs(beta) < MATE_BOUND:
             if USE_FORWARD_PRUNE:
                 # 1) Reverse Futility Pruning: already far enough above beta near the leaves
@@ -1957,6 +2067,9 @@ def negamax(
                     if qscore <= alpha:
                         return qscore
 
+            # Null move idea: if even after passing our turn the opponent
+            # cannot hold us below beta, this node is surely good. Skipped when
+            # only pawns+king remain (zugzwang risk).
             # 3) Adaptive Null-Move Pruning (with deep zugzwang verification)
             if USE_NULL_MOVE and FAST_RULES and allowNull and depth >= 3 and evalScore >= beta:
                 myOcc = board.occupied_co[board.turn]
@@ -2012,6 +2125,8 @@ def negamax(
     else:
         EVAL_STACK[ply] = NO_EVAL
 
+    # --- Main move loop setup. quietsTried/capsTried are remembered so they
+    # can be penalised if a later move causes a cutoff.
     origAlpha = alpha
     bestScore = -INF
     bestMove = None
@@ -2027,6 +2142,8 @@ def negamax(
     killer1, killer2 = KILLERS[ply] if ply < MAX_PLY else (None, None)
     counterMove = COUNTERMOVE[prevIdx] if prevIdx >= 0 else None
 
+    # Mark this position as 'on the current path' (undone in the finally block
+    # below).
     PATH_COUNTS[pkey] = PATH_COUNTS.get(pkey, 0) + 1
     try:
         # --- fast path: search the TT move BEFORE generating all legal moves ---
@@ -2054,6 +2171,9 @@ def negamax(
                 and abs(ttScore) < MATE_BOUND
                 and ply < EXT_LIMIT
             ):
+                # Re-search all OTHER moves (excludedMove=ttMove) against a
+                # lowered bound. If none reach it, the TT move is clearly best,
+                # so it gets +1 depth.
                 sBeta = max(-MATE_BOUND + 1, ttScore - 2 * depth)
                 sDepth = (depth - 1) >> 1
                 sScore = negamax(
@@ -2110,6 +2230,8 @@ def negamax(
         if bestMove is None and ordered:
             bestMove = ordered[0][4]
 
+        # Thresholds for skipping late quiet moves near the leaves: futility,
+        # late-move pruning (LMP), SEE.
         futilityOk = (
             USE_FORWARD_PRUNE
             and not isPv
@@ -2167,6 +2289,9 @@ def negamax(
                 ):
                     continue
 
+            # nextIdx names this (piece, to-square) for the child's
+            # countermove/continuation history. Pawn pushes to the 7th rank are
+            # extended.
             nextIdx = (att - 1) * 64 + toSq if att > 0 else -1
             ext = 1 if (isPassPush and ply < EXT_LIMIT) else 0
 
@@ -2174,11 +2299,17 @@ def negamax(
             try:
                 givesCheck = board.is_check()
 
+                # PVS: the first (best-ordered) move gets the full window.
+                # Later moves are first tested with a cheap null window and re-
+                # searched only if they beat alpha.
                 if movesSearched == 0 or not USE_PVS:
                     score = -negamax(
                         board, depth - 1 + ext, -beta, -alpha, ply + 1, True, givesCheck, nextIdx
                     )
                 else:
+                    # LMR: moves late in the ordered list are probably bad, so
+                    # search them shallower first; if one beats alpha it is re-
+                    # searched at full depth below.
                     # Logarithmic, history-modulated Late-Move Reductions
                     red = 0
                     if (
@@ -2262,6 +2393,7 @@ def negamax(
         else:
             PATH_COUNTS[pkey] = cnt
 
+    # A singular-extension probe (excludedMove) must not write into the TT.
     if excludedMove is not None:
         return bestScore
 
@@ -2280,6 +2412,9 @@ def negamax(
 
 
 # ---------- root search and entry point ----------
+# Searches every root move at one fixed depth. Returns (score, bestMove, per-
+# move scores). bestHolder is updated live so get_move can still use a partial
+# result if time runs out.
 def searchRoot(
     board: chess.Board,
     rootMoves: list,
@@ -2309,6 +2444,8 @@ def searchRoot(
             board.push(m)
             try:
                 givesCheck = board.is_check()
+                # Same PVS idea as in negamax: first move full window, the rest
+                # null window then re-search if promising.
                 if idx == 0 or not USE_PVS:
                     score = -negamax(board, depth - 1, -beta, -alpha, 1, True, givesCheck, nextIdx)
                 else:
@@ -2353,6 +2490,8 @@ def searchRoot(
     return bestScore, bestMove, moveScores
 
 
+# ENTRY POINT called by the arena: returns the best move found within
+# time_limit seconds.
 def get_move(board: chess.Board, time_limit: float) -> chess.Move:
     global NODES, DEADLINE, SEARCH_GEN, EXT_LIMIT
     global FAST_RULES, HAS_VARIANT_END, CUSTOM_OUTCOME
@@ -2360,6 +2499,7 @@ def get_move(board: chess.Board, time_limit: float) -> chess.Move:
 
     startTime = time.perf_counter()
 
+    # Only one legal move: nothing to think about.
     legalMoves = list(board.legal_moves)
     if len(legalMoves) == 1:
         return legalMoves[0]
@@ -2405,12 +2545,15 @@ def get_move(board: chess.Board, time_limit: float) -> chess.Move:
                 CONT_HISTORY[ridx] = [x >> 2 for x in crow]
         TOUCHED_CONT.clear()
 
+    # Killers are position-specific, so reset them every move.
     for p in range(MAX_PLY):
         KILLERS[p][0] = None
         KILLERS[p][1] = None
 
     # Populate repetition counts from reversible game history
     PATH_COUNTS.clear()
+    # Temporarily undo the recent reversible moves to count earlier positions,
+    # then replay them.
     nRev = min(board.halfmove_clock, len(board.move_stack))
     if nRev > 0:
         popped = []
@@ -2432,6 +2575,8 @@ def get_move(board: chess.Board, time_limit: float) -> chess.Move:
     orderedRoot = orderedMoves(board, legalMoves, ttMove, 0, -1)
     rootMoves = [m for _, _, _, _, m in orderedRoot]
 
+    # Fallback answer: the best-ordered move, so we always have something to
+    # play.
     bestMove = rootMoves[0]
     bestScore = 0
     prevBestMove = None
@@ -2443,6 +2588,8 @@ def get_move(board: chess.Board, time_limit: float) -> chess.Move:
     # Iterative deepening with aspiration windows and volatility-aware soft time cutoff
     for depth in range(1, maxIterDepth + 1):
         if depth > 1:
+            # Don't start a new depth late in the budget, but allow more time
+            # if the best move or score just changed (the position is unclear).
             volatile = (bestMove != prevBestMove) or (
                 depth >= 3 and bestScore < prevBestScore - 35
             )
@@ -2459,6 +2606,9 @@ def get_move(board: chess.Board, time_limit: float) -> chess.Move:
                     board, rootMoves, depth, -INF, INF, rootInCheck, partialBest
                 )
             else:
+                # Aspiration window: search a narrow band around the last score
+                # (faster). If the result falls outside it, widen the band and
+                # search again.
                 delta = 30
                 alpha = max(-INF, bestScore - delta)
                 beta = min(INF, bestScore + delta)
@@ -2487,6 +2637,8 @@ def get_move(board: chess.Board, time_limit: float) -> chess.Move:
                     else:
                         break
 
+            # Depth finished: record the result and sort root moves best-first
+            # for the next iteration.
             prevBestMove = bestMove
             prevBestScore = bestScore
             bestMove = move
@@ -2498,9 +2650,12 @@ def get_move(board: chess.Board, time_limit: float) -> chess.Move:
                 reverse=True,
             )
 
+            # Forced mate found: no need to search deeper.
             if bestScore >= MATE - depth - 1:
                 break
 
+        # Out of time: undo any half-played moves and keep the previous depth's
+        # result (or a safe partial result from this depth).
         except SearchTimeout:
             while len(board.move_stack) > rootStackLen:
                 board.pop()
@@ -2509,6 +2664,7 @@ def get_move(board: chess.Board, time_limit: float) -> chess.Move:
                     bestMove = partialBest[0]
             break
 
+    # Safety net: never return an illegal move.
     if bestMove not in legalMoves:
         bestMove = legalMoves[0]
     return bestMove
