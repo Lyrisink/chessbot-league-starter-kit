@@ -56,7 +56,7 @@ PACK_SHIFT = 18
 PACK_HALF = 1 << (PACK_SHIFT - 1)
 
 
-def pack_score(mg: int, eg: int) -> int:
+def packScore(mg: int, eg: int) -> int:
     return (eg << PACK_SHIFT) + mg
 
 
@@ -123,7 +123,7 @@ ADJ_FILE_BITS = tuple(
 KING_FILE_BITS = tuple((1 << f) | ADJ_FILE_BITS[f] for f in range(8))
 
 
-def build_bitboard_tables() -> None:
+def buildBitboardTables() -> None:
     """Runs ONCE when the file is loaded. Precomputes masks for king shields, pawn storms,
     attack zones, passed-pawn rays, distances, and check-detection rays."""
     for sq in range(64):
@@ -179,9 +179,9 @@ def build_bitboard_tables() -> None:
             KING_ATT[sq] = ga
 
         # King danger zone: the king's 3x3 ring plus one rank forward
-        k_ring = KING_ATT[sq] | (1 << sq)
-        WHITE_KING_ZONE[sq] = k_ring | ((k_ring << 8) & FULL_BB)
-        BLACK_KING_ZONE[sq] = k_ring | (k_ring >> 8)
+        kRing = KING_ATT[sq] | (1 << sq)
+        WHITE_KING_ZONE[sq] = kRing | ((kRing << 8) & FULL_BB)
+        BLACK_KING_ZONE[sq] = kRing | (kRing >> 8)
 
         # Pawn shield and enemy pawn storm masks (clamped off edges so a/h-file kings still use 3 files)
         cf = 1 if f == 0 else (6 if f == 7 else f)
@@ -222,7 +222,7 @@ def build_bitboard_tables() -> None:
         QUEEN_RAYS[sq] = qr
 
 
-build_bitboard_tables()
+buildBitboardTables()
 
 # ---------- evaluation weights and piece-square tables ----------
 # Tapered material values (indexed by chess.PAWN=1 .. chess.KING=6) and SEE values.
@@ -359,22 +359,22 @@ RAW_PST_EG = {
 }
 
 
-def build_pst_tables():
+def buildPstTables():
     """Runs ONCE at load. Packs material + positional bonus for both phases into one lookup."""
     white = [None] * 7
     black = [None] * 7
     for pt in range(1, 7):
-        mg_tbl = RAW_PST_MG[pt]
-        eg_tbl = RAW_PST_EG[pt]
-        m_mg = MAT_MG[pt]
-        m_eg = MAT_EG[pt]
+        mgTbl = RAW_PST_MG[pt]
+        egTbl = RAW_PST_EG[pt]
+        mMg = MAT_MG[pt]
+        mEg = MAT_EG[pt]
         # python-chess numbers squares a1=0..h8=63; white flips rows via sq ^ 56
-        white[pt] = tuple(pack_score(m_mg + mg_tbl[sq ^ 56], m_eg + eg_tbl[sq ^ 56]) for sq in range(64))
-        black[pt] = tuple(pack_score(m_mg + mg_tbl[sq], m_eg + eg_tbl[sq]) for sq in range(64))
+        white[pt] = tuple(packScore(mMg + mgTbl[sq ^ 56], mEg + egTbl[sq ^ 56]) for sq in range(64))
+        black[pt] = tuple(packScore(mMg + mgTbl[sq], mEg + egTbl[sq]) for sq in range(64))
     return white, black
 
 
-PST_WHITE, PST_BLACK = build_pst_tables()
+PST_WHITE, PST_BLACK = buildPstTables()
 PST_WN, PST_WB, PST_WR, PST_WQ, PST_WK = (
     PST_WHITE[chess.KNIGHT], PST_WHITE[chess.BISHOP], PST_WHITE[chess.ROOK],
     PST_WHITE[chess.QUEEN], PST_WHITE[chess.KING],
@@ -396,24 +396,24 @@ PAWN_RANK_BLACK = tuple(
 
 # Non-linear mobility tables indexed by count of safe target squares
 MOBILITY_KNIGHT = (
-    pack_score(-42, -34), pack_score(-24, -18), pack_score(-10, -8), pack_score(-2, -2),
-    pack_score(4, 4),     pack_score(10, 8),    pack_score(16, 12),  pack_score(20, 14),
-    pack_score(24, 16),
+    packScore(-42, -34), packScore(-24, -18), packScore(-10, -8), packScore(-2, -2),
+    packScore(4, 4),     packScore(10, 8),    packScore(16, 12),  packScore(20, 14),
+    packScore(24, 16),
 )
 MOBILITY_BISHOP = (
-    pack_score(-46, -40), pack_score(-26, -22), pack_score(-14, -12), pack_score(-6, -4),
-    pack_score(2, 2),     pack_score(8, 8),     pack_score(14, 14),   pack_score(20, 18),
-    pack_score(24, 22),   pack_score(28, 26),   pack_score(31, 29),   pack_score(34, 32),
-    pack_score(36, 34),   pack_score(38, 36),
+    packScore(-46, -40), packScore(-26, -22), packScore(-14, -12), packScore(-6, -4),
+    packScore(2, 2),     packScore(8, 8),     packScore(14, 14),   packScore(20, 18),
+    packScore(24, 22),   packScore(28, 26),   packScore(31, 29),   packScore(34, 32),
+    packScore(36, 34),   packScore(38, 36),
 )
 MOBILITY_ROOK = (
-    pack_score(-30, -36), pack_score(-18, -22), pack_score(-10, -12), pack_score(-4, -4),
-    pack_score(0, 4),     pack_score(4, 10),    pack_score(8, 16),    pack_score(12, 22),
-    pack_score(15, 26),   pack_score(18, 30),   pack_score(20, 34),   pack_score(22, 37),
-    pack_score(24, 40),   pack_score(26, 42),   pack_score(28, 44),
+    packScore(-30, -36), packScore(-18, -22), packScore(-10, -12), packScore(-4, -4),
+    packScore(0, 4),     packScore(4, 10),    packScore(8, 16),    packScore(12, 22),
+    packScore(15, 26),   packScore(18, 30),   packScore(20, 34),   packScore(22, 37),
+    packScore(24, 40),   packScore(26, 42),   packScore(28, 44),
 )
 MOBILITY_QUEEN = tuple(
-    pack_score(
+    packScore(
         min(26, -26 + i * 2) if i < 14 else min(28, 2 + (i - 14) * 2),
         min(44, -32 + i * 3) if i < 16 else min(46, 16 + (i - 16) * 2),
     )
@@ -423,51 +423,51 @@ MOBILITY_QUEEN = tuple(
 # Passed pawn bonuses by rank (0..7); PASSED_FREE values are even so `>> 1` halves both phases cleanly
 PASSED_BONUS = (
     0,
-    pack_score(6, 12),
-    pack_score(12, 20),
-    pack_score(22, 38),
-    pack_score(42, 72),
-    pack_score(78, 128),
-    pack_score(130, 205),
+    packScore(6, 12),
+    packScore(12, 20),
+    packScore(22, 38),
+    packScore(42, 72),
+    packScore(78, 128),
+    packScore(130, 205),
     0,
 )
 PASSED_FREE = (
-    0, 0, pack_score(4, 8), pack_score(8, 16),
-    pack_score(14, 28), pack_score(24, 48), pack_score(36, 72), 0,
+    0, 0, packScore(4, 8), packScore(8, 16),
+    packScore(14, 28), packScore(24, 48), packScore(36, 72), 0,
 )
 
 # Quadratic king-zone danger scale (attacks compound rapidly once 2+ pieces aim at the king)
 KING_DANGER = tuple(min(500, int(w * w * 1.45)) for w in range(64))
 
 # Packed positional and tactical evaluation terms
-BISHOP_PAIR = pack_score(35, 55)
-DOUBLED_PAWN = pack_score(-12, -20)
-ISOLATED_PAWN = pack_score(-14, -16)
-BACKWARD_PAWN = pack_score(-10, -12)
-PROTECTED_PAWN = pack_score(11, 13)
-PHALANX_PAWN = pack_score(9, 11)
-CONNECTED_PASSER = pack_score(16, 30)
-PAWN_CENTER_CTRL = pack_score(6, 0)
-ROOK_OPEN = pack_score(24, 14)
-ROOK_SEMI = pack_score(13, 7)
-ROOK_7TH = pack_score(28, 38)
-ROOK_CONNECTED = pack_score(12, 8)
-ROOK_BEHIND_PASS = pack_score(8, 22)
-KNIGHT_OUTPOST = pack_score(26, 18)
-BISHOP_OUTPOST = pack_score(14, 10)
-BAD_BISHOP_PAWN = pack_score(-3, -4)
-KNIGHT_PAWN_ADJ = pack_score(4, 3)     # knights gain value with more pawns on the board
-ROOK_PAWN_ADJ = pack_score(-4, -5)     # rooks gain value as pawns disappear
+BISHOP_PAIR = packScore(35, 55)
+DOUBLED_PAWN = packScore(-12, -20)
+ISOLATED_PAWN = packScore(-14, -16)
+BACKWARD_PAWN = packScore(-10, -12)
+PROTECTED_PAWN = packScore(11, 13)
+PHALANX_PAWN = packScore(9, 11)
+CONNECTED_PASSER = packScore(16, 30)
+PAWN_CENTER_CTRL = packScore(6, 0)
+ROOK_OPEN = packScore(24, 14)
+ROOK_SEMI = packScore(13, 7)
+ROOK_7TH = packScore(28, 38)
+ROOK_CONNECTED = packScore(12, 8)
+ROOK_BEHIND_PASS = packScore(8, 22)
+KNIGHT_OUTPOST = packScore(26, 18)
+BISHOP_OUTPOST = packScore(14, 10)
+BAD_BISHOP_PAWN = packScore(-3, -4)
+KNIGHT_PAWN_ADJ = packScore(4, 3)     # knights gain value with more pawns on the board
+ROOK_PAWN_ADJ = packScore(-4, -5)     # rooks gain value as pawns disappear
 
-THREAT_PAWN_MINOR = pack_score(30, 24)
-THREAT_PAWN_ROOK = pack_score(44, 34)
-THREAT_PAWN_QUEEN = pack_score(56, 42)
-THREAT_MINOR_ROOK = pack_score(26, 22)
-THREAT_MINOR_QUEEN = pack_score(36, 28)
-THREAT_ROOK_QUEEN = pack_score(28, 24)
-THREAT_HANGING = pack_score(24, 20)
+THREAT_PAWN_MINOR = packScore(30, 24)
+THREAT_PAWN_ROOK = packScore(44, 34)
+THREAT_PAWN_QUEEN = packScore(56, 42)
+THREAT_MINOR_ROOK = packScore(26, 22)
+THREAT_MINOR_QUEEN = packScore(36, 28)
+THREAT_ROOK_QUEEN = packScore(28, 24)
+THREAT_HANGING = packScore(24, 20)
 
-# Precomputed logarithmic LMR reduction table indexed by [depth][moves_searched]
+# Precomputed logarithmic LMR reduction table indexed by [depth][movesSearched]
 LMR_TABLE = tuple(
     tuple(
         0 if (d < 3 or m < 2) else int(0.72 + math.log(d) * math.log(m) / 2.20)
@@ -484,9 +484,9 @@ EVAL_CACHE = [None] * EVAL_CACHE_SIZE
 PAWN_CACHE = [None] * PAWN_CACHE_SIZE
 
 KILLERS = [[None, None] for _ in range(MAX_PLY)]
-HISTORY = [[0] * 4096, [0] * 4096]             # [colour][from_sq * 64 + to_sq]
-PIECE_HISTORY = [[0] * 384, [0] * 384]         # [colour][(piece_type - 1) * 64 + to_sq]
-CAPTURE_HISTORY = [[0] * 2688, [0] * 2688]     # [colour][((att - 1) * 64 + to_sq) * 7 + victim]
+HISTORY = [[0] * 4096, [0] * 4096]             # [colour][fromSq * 64 + toSq]
+PIECE_HISTORY = [[0] * 384, [0] * 384]         # [colour][(piece_type - 1) * 64 + toSq]
+CAPTURE_HISTORY = [[0] * 2688, [0] * 2688]     # [colour][((att - 1) * 64 + toSq) * 7 + victim]
 CONT_HISTORY = [None] * 384                    # 1-ply continuation history: reply to previous piece-to
 TOUCHED_CONT = set()                           # tracks active rows so per-move decay stays cheap
 COUNTERMOVE = [None] * 384                     # best quiet reply to opponent's previous piece-to move
@@ -508,7 +508,7 @@ IS_KOTH = False
 
 
 # ---------- bitboard helpers, SEE, and fast check filter ----------
-def piece_type_at_bb(board: chess.Board, bb: int) -> int:
+def pieceTypeAtBb(board: chess.Board, bb: int) -> int:
     """Faster than board.piece_type_at(sq): checks bitboards directly."""
     if board.pawns & bb:
         return 1
@@ -525,38 +525,38 @@ def piece_type_at_bb(board: chess.Board, bb: int) -> int:
     return 0
 
 
-def see_ge(board: chess.Board, move: chess.Move, threshold: int) -> bool:
+def seeGe(board: chess.Board, move: chess.Move, threshold: int) -> bool:
     """Static Exchange Evaluation (replaces v11's SEE-lite): returns True if the capture
     sequence on move.to_square nets at least `threshold` centipawns. Handles x-ray
     recaptures behind moved pieces without modifying the board."""
     if move.drop is not None or not HAS_FAST_ATTACKS:
         return threshold <= 0
 
-    from_sq = move.from_square
-    to_sq = move.to_square
-    from_bb = 1 << from_sq
-    to_bb = 1 << to_sq
+    fromSq = move.from_square
+    toSq = move.to_square
+    fromBb = 1 << fromSq
+    toBb = 1 << toSq
     turn = board.turn
-    occ_co = board.occupied_co
-    enemy_occ = occ_co[not turn]
+    occCo = board.occupied_co
+    enemyOcc = occCo[not turn]
 
     pawns = board.pawns
-    is_ep = False
-    if to_bb & enemy_occ:
-        if pawns & to_bb:
+    isEp = False
+    if toBb & enemyOcc:
+        if pawns & toBb:
             v = 100
-        elif board.knights & to_bb:
+        elif board.knights & toBb:
             v = 320
-        elif board.bishops & to_bb:
+        elif board.bishops & toBb:
             v = 335
-        elif board.rooks & to_bb:
+        elif board.rooks & toBb:
             v = 500
-        elif board.queens & to_bb:
+        elif board.queens & toBb:
             v = 950
         else:
             v = 20_000
-    elif to_sq == board.ep_square and (from_bb & pawns):
-        is_ep = True
+    elif toSq == board.ep_square and (fromBb & pawns):
+        isEp = True
         v = 100
     else:
         v = 0
@@ -571,51 +571,51 @@ def see_ge(board: chess.Board, move: chess.Move, threshold: int) -> bool:
         return False
 
     if promo:
-        att_val = SEE_VALUES[promo]
-    elif pawns & from_bb:
-        att_val = 100
-    elif board.knights & from_bb:
-        att_val = 320
-    elif board.bishops & from_bb:
-        att_val = 335
-    elif board.rooks & from_bb:
-        att_val = 500
-    elif board.queens & from_bb:
-        att_val = 950
+        attVal = SEE_VALUES[promo]
+    elif pawns & fromBb:
+        attVal = 100
+    elif board.knights & fromBb:
+        attVal = 320
+    elif board.bishops & fromBb:
+        attVal = 335
+    elif board.rooks & fromBb:
+        attVal = 500
+    elif board.queens & fromBb:
+        attVal = 950
     else:
-        att_val = 20_000
+        attVal = 20_000
 
     # If losing our attacker still leaves us >= threshold, no need to look for defenders
-    swap = att_val - swap
+    swap = attVal - swap
     if swap <= 0:
         return True
 
-    occ = board.occupied ^ from_bb
-    if is_ep:
-        occ ^= 1 << (to_sq - 8 if turn else to_sq + 8)
+    occ = board.occupied ^ fromBb
+    if isEp:
+        occ ^= 1 << (toSq - 8 if turn else toSq + 8)
 
     knights = board.knights
     bishops = board.bishops
     rooks = board.rooks
     queens = board.queens
     kings = board.kings
-    diag_s = bishops | queens
-    orth_s = rooks | queens
+    diagS = bishops | queens
+    orthS = rooks | queens
 
-    diag_att_sq = DIAG_ATT[to_sq]
-    diag_mask_sq = DIAG_MASK[to_sq]
-    file_att_sq = FILE_ATT[to_sq]
-    file_mask_sq = FILE_MASK[to_sq]
-    rank_att_sq = RANK_ATT[to_sq]
-    rank_mask_sq = RANK_MASK[to_sq]
+    diagAttSq = DIAG_ATT[toSq]
+    diagMaskSq = DIAG_MASK[toSq]
+    fileAttSq = FILE_ATT[toSq]
+    fileMaskSq = FILE_MASK[toSq]
+    rankAttSq = RANK_ATT[toSq]
+    rankMaskSq = RANK_MASK[toSq]
 
     attackers = (
-        (BLACK_PAWN_ATT[to_sq] & pawns & occ_co[1])
-        | (WHITE_PAWN_ATT[to_sq] & pawns & occ_co[0])
-        | (KNIGHT_ATT[to_sq] & knights)
-        | (KING_ATT[to_sq] & kings)
-        | (diag_att_sq[occ & diag_mask_sq] & diag_s)
-        | ((file_att_sq[occ & file_mask_sq] | rank_att_sq[occ & rank_mask_sq]) & orth_s)
+        (BLACK_PAWN_ATT[toSq] & pawns & occCo[1])
+        | (WHITE_PAWN_ATT[toSq] & pawns & occCo[0])
+        | (KNIGHT_ATT[toSq] & knights)
+        | (KING_ATT[toSq] & kings)
+        | (diagAttSq[occ & diagMaskSq] & diagS)
+        | ((fileAttSq[occ & fileMaskSq] | rankAttSq[occ & rankMaskSq]) & orthS)
     ) & occ
 
     stm = turn
@@ -625,22 +625,22 @@ def see_ge(board: chess.Board, move: chess.Move, threshold: int) -> bool:
     while True:
         stm = not stm
         attackers &= occ
-        stm_att = attackers & occ_co[stm]
-        if not stm_att:
+        stmAtt = attackers & occCo[stm]
+        if not stmAtt:
             break
 
         res ^= 1
 
-        bb = stm_att & pawns
+        bb = stmAtt & pawns
         if bb:
             swap = 100 - swap
             if swap < res:
                 break
             occ ^= bb & -bb
-            attackers |= diag_att_sq[occ & diag_mask_sq] & diag_s
+            attackers |= diagAttSq[occ & diagMaskSq] & diagS
             continue
 
-        bb = stm_att & knights
+        bb = stmAtt & knights
         if bb:
             swap = 320 - swap
             if swap < res:
@@ -648,87 +648,87 @@ def see_ge(board: chess.Board, move: chess.Move, threshold: int) -> bool:
             occ ^= bb & -bb
             continue
 
-        bb = stm_att & bishops
+        bb = stmAtt & bishops
         if bb:
             swap = 335 - swap
             if swap < res:
                 break
             occ ^= bb & -bb
-            attackers |= diag_att_sq[occ & diag_mask_sq] & diag_s
+            attackers |= diagAttSq[occ & diagMaskSq] & diagS
             continue
 
-        bb = stm_att & rooks
+        bb = stmAtt & rooks
         if bb:
             swap = 500 - swap
             if swap < res:
                 break
             occ ^= bb & -bb
             attackers |= (
-                file_att_sq[occ & file_mask_sq] | rank_att_sq[occ & rank_mask_sq]
-            ) & orth_s
+                fileAttSq[occ & fileMaskSq] | rankAttSq[occ & rankMaskSq]
+            ) & orthS
             continue
 
-        bb = stm_att & queens
+        bb = stmAtt & queens
         if bb:
             swap = 950 - swap
             if swap < res:
                 break
             occ ^= bb & -bb
             attackers |= (
-                (diag_att_sq[occ & diag_mask_sq] & diag_s)
-                | ((file_att_sq[occ & file_mask_sq] | rank_att_sq[occ & rank_mask_sq]) & orth_s)
+                (diagAttSq[occ & diagMaskSq] & diagS)
+                | ((fileAttSq[occ & fileMaskSq] | rankAttSq[occ & rankMaskSq]) & orthS)
             )
             continue
 
         # Only a king can recapture: allowed only if the opponent has no defenders left
-        if attackers & occ_co[not stm]:
+        if attackers & occCo[not stm]:
             res ^= 1
         break
 
     return bool(res)
 
 
-def might_give_check(board: chess.Board, move: chess.Move, ek_sq: int) -> bool:
+def mightGiveCheck(board: chess.Board, move: chess.Move, enemyKingSq: int) -> bool:
     """Fast conservative check test used before forward-pruning a move.
     Never returns False for a move that actually gives check."""
-    if ek_sq < 0 or move.drop is not None or move.promotion is not None or not HAS_FAST_ATTACKS:
+    if enemyKingSq < 0 or move.drop is not None or move.promotion is not None or not HAS_FAST_ATTACKS:
         return True
 
-    from_sq = move.from_square
-    to_sq = move.to_square
-    from_bb = 1 << from_sq
+    fromSq = move.from_square
+    toSq = move.to_square
+    fromBb = 1 << fromSq
 
     # Castling or vacating a ray aligned with the enemy king could give a discovered check
-    if (board.kings & from_bb) or (from_bb & QUEEN_RAYS[ek_sq]):
+    if (board.kings & fromBb) or (fromBb & QUEEN_RAYS[enemyKingSq]):
         return True
 
-    ek_bb = 1 << ek_sq
-    if board.pawns & from_bb:
-        return bool((WHITE_PAWN_ATT[to_sq] if board.turn else BLACK_PAWN_ATT[to_sq]) & ek_bb)
-    if board.knights & from_bb:
-        return bool(KNIGHT_ATT[to_sq] & ek_bb)
+    enemyKingBb = 1 << enemyKingSq
+    if board.pawns & fromBb:
+        return bool((WHITE_PAWN_ATT[toSq] if board.turn else BLACK_PAWN_ATT[toSq]) & enemyKingBb)
+    if board.knights & fromBb:
+        return bool(KNIGHT_ATT[toSq] & enemyKingBb)
 
-    occ = board.occupied ^ from_bb
-    if board.bishops & from_bb:
-        return bool(DIAG_ATT[to_sq][occ & DIAG_MASK[to_sq]] & ek_bb)
-    if board.rooks & from_bb:
+    occ = board.occupied ^ fromBb
+    if board.bishops & fromBb:
+        return bool(DIAG_ATT[toSq][occ & DIAG_MASK[toSq]] & enemyKingBb)
+    if board.rooks & fromBb:
         return bool(
-            (FILE_ATT[to_sq][occ & FILE_MASK[to_sq]] | RANK_ATT[to_sq][occ & RANK_MASK[to_sq]])
-            & ek_bb
+            (FILE_ATT[toSq][occ & FILE_MASK[toSq]] | RANK_ATT[toSq][occ & RANK_MASK[toSq]])
+            & enemyKingBb
         )
-    if board.queens & from_bb:
+    if board.queens & fromBb:
         return bool(
             (
-                DIAG_ATT[to_sq][occ & DIAG_MASK[to_sq]]
-                | FILE_ATT[to_sq][occ & FILE_MASK[to_sq]]
-                | RANK_ATT[to_sq][occ & RANK_MASK[to_sq]]
+                DIAG_ATT[toSq][occ & DIAG_MASK[toSq]]
+                | FILE_ATT[toSq][occ & FILE_MASK[toSq]]
+                | RANK_ATT[toSq][occ & RANK_MASK[toSq]]
             )
-            & ek_bb
+            & enemyKingBb
         )
     return True
 
 
-def position_key(board: chess.Board):
+def positionKey(board: chess.Board):
     """Lightweight hashable board key (faster than board._transposition_key())."""
     if FAST_RULES:
         return (
@@ -751,7 +751,7 @@ def position_key(board: chess.Board):
     )
 
 
-def variant_outcome_score(board: chess.Board, ply: int) -> int:
+def variantOutcomeScore(board: chess.Board, ply: int) -> int:
     out = board.outcome(claim_draw=False)
     if out is None or out.winner is None:
         return 0
@@ -761,10 +761,10 @@ def variant_outcome_score(board: chess.Board, ply: int) -> int:
 # ---------- pawn structure evaluation (cached) ----------
 # Pawn layouts change rarely across search nodes, so caching purely on (white_pawns, black_pawns)
 # gives a very high hit rate and supplies open-file, attack-span, and passed-pawn bitboards for free.
-def evaluate_pawns(wp: int, bp: int) -> tuple:
+def evaluatePawns(wp: int, bp: int) -> tuple:
     key = (wp, bp)
-    p_idx = hash(key) & PAWN_CACHE_MASK
-    cached = PAWN_CACHE[p_idx]
+    pIdx = hash(key) & PAWN_CACHE_MASK
+    cached = PAWN_CACHE[pIdx]
     if cached is not None and cached[0] == key:
         return cached[1]
 
@@ -797,26 +797,26 @@ def evaluate_pawns(wp: int, bp: int) -> tuple:
         if bp & EDGE_RANKS:
             total -= prb[0][bp & 255] + prb[7][(bp >> 56) & 255]
 
-    w_p_att = (((wp & NOT_A_FILE) << 7) | ((wp & NOT_H_FILE) << 9)) & FULL_BB
-    b_p_att = ((bp & NOT_A_FILE) >> 9) | ((bp & NOT_H_FILE) >> 7)
+    wPAtt = (((wp & NOT_A_FILE) << 7) | ((wp & NOT_H_FILE) << 9)) & FULL_BB
+    bPAtt = ((bp & NOT_A_FILE) >> 9) | ((bp & NOT_H_FILE) >> 7)
 
     # Central pawn control (d4, e4, d5, e5)
-    total += ((w_p_att & CENTER_4).bit_count() - (b_p_att & CENTER_4).bit_count()) * PAWN_CENTER_CTRL
+    total += ((wPAtt & CENTER_4).bit_count() - (bPAtt & CENTER_4).bit_count()) * PAWN_CENTER_CTRL
 
     # Front-fill bitboards: every square strictly ahead of any pawn of that colour
-    w_front = (wp << 8) & FULL_BB
-    w_front |= (w_front << 8) & FULL_BB
-    w_front |= (w_front << 16) & FULL_BB
-    w_front |= (w_front << 32) & FULL_BB
+    wFront = (wp << 8) & FULL_BB
+    wFront |= (wFront << 8) & FULL_BB
+    wFront |= (wFront << 16) & FULL_BB
+    wFront |= (wFront << 32) & FULL_BB
 
-    b_front = bp >> 8
-    b_front |= b_front >> 8
-    b_front |= b_front >> 16
-    b_front |= b_front >> 32
+    bFront = bp >> 8
+    bFront |= bFront >> 8
+    bFront |= bFront >> 16
+    bFront |= bFront >> 32
 
     # Doubled, protected, and side-by-side (phalanx) pawns
-    total += ((wp & w_front).bit_count() - (bp & b_front).bit_count()) * DOUBLED_PAWN
-    total += ((wp & w_p_att).bit_count() - (bp & b_p_att).bit_count()) * PROTECTED_PAWN
+    total += ((wp & wFront).bit_count() - (bp & bFront).bit_count()) * DOUBLED_PAWN
+    total += ((wp & wPAtt).bit_count() - (bp & bPAtt).bit_count()) * PROTECTED_PAWN
     total += (
         (wp & ((wp & NOT_H_FILE) << 1)).bit_count()
         - (bp & ((bp & NOT_H_FILE) << 1)).bit_count()
@@ -834,46 +834,46 @@ def evaluate_pawns(wp: int, bp: int) -> tuple:
     bf &= 255
 
     # Isolated pawns (no friendly pawn on either neighbouring file)
-    w_iso_files = wf & ~(((wf & 0xFE) >> 1) | ((wf & 0x7F) << 1))
-    b_iso_files = bf & ~(((bf & 0xFE) >> 1) | ((bf & 0x7F) << 1))
-    w_iso_bb = (wp & (w_iso_files * FILE_A)) if w_iso_files else 0
-    b_iso_bb = (bp & (b_iso_files * FILE_A)) if b_iso_files else 0
-    if w_iso_bb:
-        total += w_iso_bb.bit_count() * ISOLATED_PAWN
-    if b_iso_bb:
-        total -= b_iso_bb.bit_count() * ISOLATED_PAWN
+    wIsoFiles = wf & ~(((wf & 0xFE) >> 1) | ((wf & 0x7F) << 1))
+    bIsoFiles = bf & ~(((bf & 0xFE) >> 1) | ((bf & 0x7F) << 1))
+    wIsoBb = (wp & (wIsoFiles * FILE_A)) if wIsoFiles else 0
+    bIsoBb = (bp & (bIsoFiles * FILE_A)) if bIsoFiles else 0
+    if wIsoBb:
+        total += wIsoBb.bit_count() * ISOLATED_PAWN
+    if bIsoBb:
+        total -= bIsoBb.bit_count() * ISOLATED_PAWN
 
     # Open and semi-open file masks (reused for rook and king-safety scoring)
-    open_f = (~(wf | bf) & 255) * FILE_A
-    w_semi_f = (~wf & bf) * FILE_A
-    b_semi_f = (~bf & wf) * FILE_A
+    openF = (~(wf | bf) & 255) * FILE_A
+    wSemiF = (~wf & bf) * FILE_A
+    bSemiF = (~bf & wf) * FILE_A
 
     # Attack spans: squares that could ever be attacked by a friendly pawn pushing forward
-    w_att_span = ((w_front & NOT_A_FILE) >> 1) | ((w_front & NOT_H_FILE) << 1)
-    b_att_span = ((b_front & NOT_A_FILE) >> 1) | ((b_front & NOT_H_FILE) << 1)
+    wAttSpan = ((wFront & NOT_A_FILE) >> 1) | ((wFront & NOT_H_FILE) << 1)
+    bAttSpan = ((bFront & NOT_A_FILE) >> 1) | ((bFront & NOT_H_FILE) << 1)
 
     # Backward pawns: stop square is blocked or controlled by enemy pawns and no friendly pawn can guard it
-    w_stop = (wp << 8) & FULL_BB
-    b_stop = bp >> 8
-    w_back = ((w_stop & (b_p_att | bp) & ~w_att_span) >> 8) & wp & ~w_iso_bb
-    b_back = ((b_stop & (w_p_att | wp) & ~b_att_span) << 8) & bp & ~b_iso_bb
-    if w_back or b_back:
-        total += (w_back.bit_count() - b_back.bit_count()) * BACKWARD_PAWN
+    wStop = (wp << 8) & FULL_BB
+    bStop = bp >> 8
+    wBack = ((wStop & (bPAtt | bp) & ~wAttSpan) >> 8) & wp & ~wIsoBb
+    bBack = ((bStop & (wPAtt | wp) & ~bAttSpan) << 8) & bp & ~bIsoBb
+    if wBack or bBack:
+        total += (wBack.bit_count() - bBack.bit_count()) * BACKWARD_PAWN
 
     # Passed pawns (no enemy pawn ahead on same or adjacent files, and not behind a friendly pawn)
-    w_passed = wp & ~(b_front | b_att_span | w_front)
-    b_passed = bp & ~(w_front | w_att_span | b_front)
-    if w_passed:
-        total += (w_passed & ((w_passed & NOT_H_FILE) << 1)).bit_count() * CONNECTED_PASSER
-    if b_passed:
-        total -= (b_passed & ((b_passed & NOT_H_FILE) << 1)).bit_count() * CONNECTED_PASSER
+    wPassed = wp & ~(bFront | bAttSpan | wFront)
+    bPassed = bp & ~(wFront | wAttSpan | bFront)
+    if wPassed:
+        total += (wPassed & ((wPassed & NOT_H_FILE) << 1)).bit_count() * CONNECTED_PASSER
+    if bPassed:
+        total -= (bPassed & ((bPassed & NOT_H_FILE) << 1)).bit_count() * CONNECTED_PASSER
 
     res = (
-        total, w_p_att, b_p_att, open_f, w_semi_f, b_semi_f,
-        w_att_span, b_att_span, w_passed, b_passed, wf, bf,
+        total, wPAtt, bPAtt, openF, wSemiF, bSemiF,
+        wAttSpan, bAttSpan, wPassed, bPassed, wf, bf,
         wp.bit_count(), bp.bit_count(),
     )
-    PAWN_CACHE[p_idx] = (key, res)
+    PAWN_CACHE[pIdx] = (key, res)
     return res
 
 
@@ -886,15 +886,15 @@ def evaluate(board: chess.Board) -> int:
     rooks = board.rooks
     queens = board.queens
     kings = board.kings
-    w_occ = board.occupied_co[1]
+    wOcc = board.occupied_co[1]
     turn = board.turn
     cr = board.castling_rights
-    cr_bits = (1 if (cr & RANK_1) else 0) | (2 if (cr & RANK_8) else 0)
+    crBits = (1 if (cr & RANK_1) else 0) | (2 if (cr & RANK_8) else 0)
 
     if FAST_RULES:
-        ekey = (pawns, knights, bishops, rooks, queens, kings, w_occ, cr_bits)
-        e_idx = hash(ekey) & EVAL_CACHE_MASK
-        cached = EVAL_CACHE[e_idx]
+        ekey = (pawns, knights, bishops, rooks, queens, kings, wOcc, crBits)
+        eIdx = hash(ekey) & EVAL_CACHE_MASK
+        cached = EVAL_CACHE[eIdx]
         if cached is not None and cached[0] == ekey:
             score = cached[1] if turn else -cached[1]
             hmc = board.halfmove_clock
@@ -902,48 +902,48 @@ def evaluate(board: chess.Board) -> int:
                 score = (score * (100 - hmc)) // 60 if hmc < 100 else 0
             return score + 12
 
-    b_occ = board.occupied_co[0]
+    bOcc = board.occupied_co[0]
     occ = board.occupied
 
     # Direct bitboard splits (much faster than calling board.pieces_mask)
-    wp, bp = pawns & w_occ, pawns & b_occ
-    wn, bn = knights & w_occ, knights & b_occ
-    wb, bb_b = bishops & w_occ, bishops & b_occ
-    wr, br = rooks & w_occ, rooks & b_occ
-    wq, bq = queens & w_occ, queens & b_occ
-    wk, bk = kings & w_occ, kings & b_occ
+    wp, bp = pawns & wOcc, pawns & bOcc
+    wn, bn = knights & wOcc, knights & bOcc
+    wb, blackBishops = bishops & wOcc, bishops & bOcc
+    wr, br = rooks & wOcc, rooks & bOcc
+    wq, bq = queens & wOcc, queens & bOcc
+    wk, bk = kings & wOcc, kings & bOcc
 
-    wk_sq = wk.bit_length() - 1 if wk else -1
-    bk_sq = bk.bit_length() - 1 if bk else -1
+    wkSq = wk.bit_length() - 1 if wk else -1
+    bkSq = bk.bit_length() - 1 if bk else -1
 
     (
-        total, w_p_att, b_p_att, open_f, w_semi_f, b_semi_f,
-        w_att_span, b_att_span, w_passed, b_passed, wf, bf,
-        wp_cnt, bp_cnt,
-    ) = evaluate_pawns(wp, bp)
+        total, wPAtt, bPAtt, openF, wSemiF, bSemiF,
+        wAttSpan, bAttSpan, wPassed, bPassed, wf, bf,
+        wpCnt, bpCnt,
+    ) = evaluatePawns(wp, bp)
 
     phase = 0
-    w_safe = ~(w_occ | b_p_att) & FULL_BB
-    b_safe = ~(b_occ | w_p_att) & FULL_BB
-    wk_zone = WHITE_KING_ZONE[wk_sq] if wk_sq >= 0 else 0
-    bk_zone = BLACK_KING_ZONE[bk_sq] if bk_sq >= 0 else 0
+    wSafe = ~(wOcc | bPAtt) & FULL_BB
+    bSafe = ~(bOcc | wPAtt) & FULL_BB
+    wkZone = WHITE_KING_ZONE[wkSq] if wkSq >= 0 else 0
+    bkZone = BLACK_KING_ZONE[bkSq] if bkSq >= 0 else 0
 
-    w_att_cnt = w_att_wt = 0
-    b_att_cnt = b_att_wt = 0
-    w_all_att = w_p_att | (KING_ATT[wk_sq] if wk_sq >= 0 else 0)
-    b_all_att = b_p_att | (KING_ATT[bk_sq] if bk_sq >= 0 else 0)
+    wAttCnt = wAttWt = 0
+    bAttCnt = bAttWt = 0
+    wAllAtt = wPAtt | (KING_ATT[wkSq] if wkSq >= 0 else 0)
+    bAllAtt = bPAtt | (KING_ATT[bkSq] if bkSq >= 0 else 0)
 
-    kn_att = KNIGHT_ATT
-    fast_att = HAS_FAST_ATTACKS
-    d_att, d_mask = DIAG_ATT, DIAG_MASK
-    f_att, f_mask = FILE_ATT, FILE_MASK
-    r_att, r_mask = RANK_ATT, RANK_MASK
-    mob_n, mob_b, mob_r, mob_q = MOBILITY_KNIGHT, MOBILITY_BISHOP, MOBILITY_ROOK, MOBILITY_QUEEN
+    knAtt = KNIGHT_ATT
+    fastAtt = HAS_FAST_ATTACKS
+    dAtt, dMask = DIAG_ATT, DIAG_MASK
+    fAtt, fMask = FILE_ATT, FILE_MASK
+    rAtt, rMask = RANK_ATT, RANK_MASK
+    mobN, mobB, mobR, mobQ = MOBILITY_KNIGHT, MOBILITY_BISHOP, MOBILITY_ROOK, MOBILITY_QUEEN
 
     # --- knights: PST, mobility, outposts, threats, king-zone pressure ---
-    w_n_cnt = b_n_cnt = 0
-    w_outpost_mask = OUTPOST_WHITE & w_p_att & ~b_att_span
-    b_outpost_mask = OUTPOST_BLACK & b_p_att & ~w_att_span
+    wNCnt = bNCnt = 0
+    wOutpostMask = OUTPOST_WHITE & wPAtt & ~bAttSpan
+    bOutpostMask = OUTPOST_BLACK & bPAtt & ~wAttSpan
 
     bb = wn
     pst = PST_WN
@@ -951,20 +951,20 @@ def evaluate(board: chess.Board) -> int:
         lsb = bb & -bb
         sq = lsb.bit_length() - 1
         bb ^= lsb
-        w_n_cnt += 1
+        wNCnt += 1
         total += pst[sq]
-        att = kn_att[sq]
-        w_all_att |= att
-        total += mob_n[(att & w_safe).bit_count()]
-        if lsb & w_outpost_mask:
+        att = knAtt[sq]
+        wAllAtt |= att
+        total += mobN[(att & wSafe).bit_count()]
+        if lsb & wOutpostMask:
             total += KNIGHT_OUTPOST
         if att & br:
             total += THREAT_MINOR_ROOK
         if att & bq:
             total += THREAT_MINOR_QUEEN
-        if att & bk_zone:
-            w_att_cnt += 1
-            w_att_wt += 2
+        if att & bkZone:
+            wAttCnt += 1
+            wAttWt += 2
 
     bb = bn
     pst = PST_BN
@@ -972,84 +972,84 @@ def evaluate(board: chess.Board) -> int:
         lsb = bb & -bb
         sq = lsb.bit_length() - 1
         bb ^= lsb
-        b_n_cnt += 1
+        bNCnt += 1
         total -= pst[sq]
-        att = kn_att[sq]
-        b_all_att |= att
-        total -= mob_n[(att & b_safe).bit_count()]
-        if lsb & b_outpost_mask:
+        att = knAtt[sq]
+        bAllAtt |= att
+        total -= mobN[(att & bSafe).bit_count()]
+        if lsb & bOutpostMask:
             total -= KNIGHT_OUTPOST
         if att & wr:
             total -= THREAT_MINOR_ROOK
         if att & wq:
             total -= THREAT_MINOR_QUEEN
-        if att & wk_zone:
-            b_att_cnt += 1
-            b_att_wt += 2
-    phase += w_n_cnt + b_n_cnt
+        if att & wkZone:
+            bAttCnt += 1
+            bAttWt += 2
+    phase += wNCnt + bNCnt
 
     # --- bishops: PST, mobility, outposts, bishop pair / bad bishop ---
-    w_b_cnt = b_b_cnt = 0
+    wBCnt = bBCnt = 0
     bb = wb
     pst = PST_WB
     while bb:
         lsb = bb & -bb
         sq = lsb.bit_length() - 1
         bb ^= lsb
-        w_b_cnt += 1
+        wBCnt += 1
         total += pst[sq]
-        if lsb & w_outpost_mask:
+        if lsb & wOutpostMask:
             total += BISHOP_OUTPOST
-        if fast_att:
-            att = d_att[sq][occ & d_mask[sq]]
-            w_all_att |= att
-            total += mob_b[(att & w_safe).bit_count()]
+        if fastAtt:
+            att = dAtt[sq][occ & dMask[sq]]
+            wAllAtt |= att
+            total += mobB[(att & wSafe).bit_count()]
             if att & br:
                 total += THREAT_MINOR_ROOK
             if att & bq:
                 total += THREAT_MINOR_QUEEN
-            if att & bk_zone:
-                w_att_cnt += 1
-                w_att_wt += 2
+            if att & bkZone:
+                wAttCnt += 1
+                wAttWt += 2
 
-    bb = bb_b
+    bb = blackBishops
     pst = PST_BB
     while bb:
         lsb = bb & -bb
         sq = lsb.bit_length() - 1
         bb ^= lsb
-        b_b_cnt += 1
+        bBCnt += 1
         total -= pst[sq]
-        if lsb & b_outpost_mask:
+        if lsb & bOutpostMask:
             total -= BISHOP_OUTPOST
-        if fast_att:
-            att = d_att[sq][occ & d_mask[sq]]
-            b_all_att |= att
-            total -= mob_b[(att & b_safe).bit_count()]
+        if fastAtt:
+            att = dAtt[sq][occ & dMask[sq]]
+            bAllAtt |= att
+            total -= mobB[(att & bSafe).bit_count()]
             if att & wr:
                 total -= THREAT_MINOR_ROOK
             if att & wq:
                 total -= THREAT_MINOR_QUEEN
-            if att & wk_zone:
-                b_att_cnt += 1
-                b_att_wt += 2
-    phase += w_b_cnt + b_b_cnt
+            if att & wkZone:
+                bAttCnt += 1
+                bAttWt += 2
+    phase += wBCnt + bBCnt
 
-    if w_b_cnt >= 2 and (wb & LIGHT_SQUARES) and (wb & DARK_SQUARES):
+    if wBCnt >= 2 and (wb & LIGHT_SQUARES) and (wb & DARK_SQUARES):
         total += BISHOP_PAIR
-    elif w_b_cnt == 1 and wp:
-        same_col = (wp & LIGHT_SQUARES) if (wb & LIGHT_SQUARES) else (wp & DARK_SQUARES)
-        total += same_col.bit_count() * BAD_BISHOP_PAWN
+    elif wBCnt == 1 and wp:
+        sameCol = (wp & LIGHT_SQUARES) if (wb & LIGHT_SQUARES) else (wp & DARK_SQUARES)
+        total += sameCol.bit_count() * BAD_BISHOP_PAWN
 
-    if b_b_cnt >= 2 and (bb_b & LIGHT_SQUARES) and (bb_b & DARK_SQUARES):
+    if bBCnt >= 2 and (blackBishops & LIGHT_SQUARES) and (blackBishops & DARK_SQUARES):
         total -= BISHOP_PAIR
-    elif b_b_cnt == 1 and bp:
-        same_col = (bp & LIGHT_SQUARES) if (bb_b & LIGHT_SQUARES) else (bp & DARK_SQUARES)
-        total -= same_col.bit_count() * BAD_BISHOP_PAWN
+    elif bBCnt == 1 and bp:
+        sameCol = (bp & LIGHT_SQUARES) if (blackBishops & LIGHT_SQUARES) else (bp & DARK_SQUARES)
+        total -= sameCol.bit_count() * BAD_BISHOP_PAWN
 
     # --- rooks: PST, mobility, connected rooks, open/semi-open files, 7th rank ---
-    w_r_cnt = b_r_cnt = 0
-    w_rook_conn = b_rook_conn = False
+    wRCnt = bRCnt = 0
+    wRookConn = bRookConn = False
 
     bb = wr
     pst = PST_WR
@@ -1057,19 +1057,19 @@ def evaluate(board: chess.Board) -> int:
         lsb = bb & -bb
         sq = lsb.bit_length() - 1
         bb ^= lsb
-        w_r_cnt += 1
+        wRCnt += 1
         total += pst[sq]
-        if fast_att:
-            att = f_att[sq][occ & f_mask[sq]] | r_att[sq][occ & r_mask[sq]]
-            w_all_att |= att
-            total += mob_r[(att & w_safe).bit_count()]
+        if fastAtt:
+            att = fAtt[sq][occ & fMask[sq]] | rAtt[sq][occ & rMask[sq]]
+            wAllAtt |= att
+            total += mobR[(att & wSafe).bit_count()]
             if att & wr:
-                w_rook_conn = True
+                wRookConn = True
             if att & bq:
                 total += THREAT_ROOK_QUEEN
-            if att & bk_zone:
-                w_att_cnt += 1
-                w_att_wt += 3
+            if att & bkZone:
+                wAttCnt += 1
+                wAttWt += 3
 
     bb = br
     pst = PST_BR
@@ -1077,56 +1077,56 @@ def evaluate(board: chess.Board) -> int:
         lsb = bb & -bb
         sq = lsb.bit_length() - 1
         bb ^= lsb
-        b_r_cnt += 1
+        bRCnt += 1
         total -= pst[sq]
-        if fast_att:
-            att = f_att[sq][occ & f_mask[sq]] | r_att[sq][occ & r_mask[sq]]
-            b_all_att |= att
-            total -= mob_r[(att & b_safe).bit_count()]
+        if fastAtt:
+            att = fAtt[sq][occ & fMask[sq]] | rAtt[sq][occ & rMask[sq]]
+            bAllAtt |= att
+            total -= mobR[(att & bSafe).bit_count()]
             if att & br:
-                b_rook_conn = True
+                bRookConn = True
             if att & wq:
                 total -= THREAT_ROOK_QUEEN
-            if att & wk_zone:
-                b_att_cnt += 1
-                b_att_wt += 3
-    phase += (w_r_cnt + b_r_cnt) << 1
+            if att & wkZone:
+                bAttCnt += 1
+                bAttWt += 3
+    phase += (wRCnt + bRCnt) << 1
 
-    if w_rook_conn:
+    if wRookConn:
         total += ROOK_CONNECTED
-    if b_rook_conn:
+    if bRookConn:
         total -= ROOK_CONNECTED
 
     if wr:
-        total += (wr & open_f).bit_count() * ROOK_OPEN + (wr & w_semi_f).bit_count() * ROOK_SEMI
-        if (wr & RANK_7) and (bk_sq >= 56 or (bp & RANK_7)):
+        total += (wr & openF).bit_count() * ROOK_OPEN + (wr & wSemiF).bit_count() * ROOK_SEMI
+        if (wr & RANK_7) and (bkSq >= 56 or (bp & RANK_7)):
             total += (wr & RANK_7).bit_count() * ROOK_7TH
     if br:
-        total -= (br & open_f).bit_count() * ROOK_OPEN + (br & b_semi_f).bit_count() * ROOK_SEMI
-        if (br & RANK_2) and (0 <= wk_sq < 8 or (wp & RANK_2)):
+        total -= (br & openF).bit_count() * ROOK_OPEN + (br & bSemiF).bit_count() * ROOK_SEMI
+        if (br & RANK_2) and (0 <= wkSq < 8 or (wp & RANK_2)):
             total -= (br & RANK_2).bit_count() * ROOK_7TH
 
     # --- queens: PST, mobility, king-zone pressure ---
-    w_q_cnt = b_q_cnt = 0
+    wQCnt = bQCnt = 0
     bb = wq
     pst = PST_WQ
     while bb:
         lsb = bb & -bb
         sq = lsb.bit_length() - 1
         bb ^= lsb
-        w_q_cnt += 1
+        wQCnt += 1
         total += pst[sq]
-        if fast_att:
+        if fastAtt:
             att = (
-                d_att[sq][occ & d_mask[sq]]
-                | f_att[sq][occ & f_mask[sq]]
-                | r_att[sq][occ & r_mask[sq]]
+                dAtt[sq][occ & dMask[sq]]
+                | fAtt[sq][occ & fMask[sq]]
+                | rAtt[sq][occ & rMask[sq]]
             )
-            w_all_att |= att
-            total += mob_q[(att & w_safe).bit_count()]
-            if att & bk_zone:
-                w_att_cnt += 1
-                w_att_wt += 5
+            wAllAtt |= att
+            total += mobQ[(att & wSafe).bit_count()]
+            if att & bkZone:
+                wAttCnt += 1
+                wAttWt += 5
 
     bb = bq
     pst = PST_BQ
@@ -1134,247 +1134,247 @@ def evaluate(board: chess.Board) -> int:
         lsb = bb & -bb
         sq = lsb.bit_length() - 1
         bb ^= lsb
-        b_q_cnt += 1
+        bQCnt += 1
         total -= pst[sq]
-        if fast_att:
+        if fastAtt:
             att = (
-                d_att[sq][occ & d_mask[sq]]
-                | f_att[sq][occ & f_mask[sq]]
-                | r_att[sq][occ & r_mask[sq]]
+                dAtt[sq][occ & dMask[sq]]
+                | fAtt[sq][occ & fMask[sq]]
+                | rAtt[sq][occ & rMask[sq]]
             )
-            b_all_att |= att
-            total -= mob_q[(att & b_safe).bit_count()]
-            if att & wk_zone:
-                b_att_cnt += 1
-                b_att_wt += 5
-    phase += (w_q_cnt + b_q_cnt) << 2
+            bAllAtt |= att
+            total -= mobQ[(att & bSafe).bit_count()]
+            if att & wkZone:
+                bAttCnt += 1
+                bAttWt += 5
+    phase += (wQCnt + bQCnt) << 2
 
     # Material imbalance adjustment based on pawn count
-    if w_n_cnt or w_r_cnt:
-        total += (w_n_cnt * KNIGHT_PAWN_ADJ + w_r_cnt * ROOK_PAWN_ADJ) * (wp_cnt - 5)
-    if b_n_cnt or b_r_cnt:
-        total -= (b_n_cnt * KNIGHT_PAWN_ADJ + b_r_cnt * ROOK_PAWN_ADJ) * (bp_cnt - 5)
+    if wNCnt or wRCnt:
+        total += (wNCnt * KNIGHT_PAWN_ADJ + wRCnt * ROOK_PAWN_ADJ) * (wpCnt - 5)
+    if bNCnt or bRCnt:
+        total -= (bNCnt * KNIGHT_PAWN_ADJ + bRCnt * ROOK_PAWN_ADJ) * (bpCnt - 5)
 
     # Kings PST
-    if wk_sq >= 0:
-        total += PST_WK[wk_sq]
-    if bk_sq >= 0:
-        total -= PST_BK[bk_sq]
+    if wkSq >= 0:
+        total += PST_WK[wkSq]
+    if bkSq >= 0:
+        total -= PST_BK[bkSq]
 
     # --- tactical threats: pawn attacks on pieces + undefended hanging pieces ---
-    if w_p_att:
+    if wPAtt:
         total += (
-            (w_p_att & (bn | bb_b)).bit_count() * THREAT_PAWN_MINOR
-            + (w_p_att & br).bit_count() * THREAT_PAWN_ROOK
-            + (w_p_att & bq).bit_count() * THREAT_PAWN_QUEEN
+            (wPAtt & (bn | blackBishops)).bit_count() * THREAT_PAWN_MINOR
+            + (wPAtt & br).bit_count() * THREAT_PAWN_ROOK
+            + (wPAtt & bq).bit_count() * THREAT_PAWN_QUEEN
         )
-    if b_p_att:
+    if bPAtt:
         total -= (
-            (b_p_att & (wn | wb)).bit_count() * THREAT_PAWN_MINOR
-            + (b_p_att & wr).bit_count() * THREAT_PAWN_ROOK
-            + (b_p_att & wq).bit_count() * THREAT_PAWN_QUEEN
+            (bPAtt & (wn | wb)).bit_count() * THREAT_PAWN_MINOR
+            + (bPAtt & wr).bit_count() * THREAT_PAWN_ROOK
+            + (bPAtt & wq).bit_count() * THREAT_PAWN_QUEEN
         )
 
-    b_non_p = bn | bb_b | br | bq
-    w_non_p = wn | wb | wr | wq
-    if b_non_p:
-        total += (w_all_att & b_non_p & ~b_all_att).bit_count() * THREAT_HANGING
-    if w_non_p:
-        total -= (b_all_att & w_non_p & ~w_all_att).bit_count() * THREAT_HANGING
+    bNonP = bn | blackBishops | br | bq
+    wNonP = wn | wb | wr | wq
+    if bNonP:
+        total += (wAllAtt & bNonP & ~bAllAtt).bit_count() * THREAT_HANGING
+    if wNonP:
+        total -= (bAllAtt & wNonP & ~wAllAtt).bit_count() * THREAT_HANGING
 
     # --- passed pawns: advance rank, blockade, clear path, Rule of the Square, rook behind ---
-    eg_extra = 0
-    w_np_cnt = w_n_cnt + w_b_cnt + w_r_cnt + w_q_cnt
-    b_np_cnt = b_n_cnt + b_b_cnt + b_r_cnt + b_q_cnt
+    egExtra = 0
+    wNpCnt = wNCnt + wBCnt + wRCnt + wQCnt
+    bNpCnt = bNCnt + bBCnt + bRCnt + bQCnt
 
-    if w_passed:
-        pp = w_passed
+    if wPassed:
+        pp = wPassed
         while pp:
             lsb = pp & -pp
             sq = lsb.bit_length() - 1
             pp ^= lsb
             r = sq >> 3
             bonus = PASSED_BONUS[r]
-            if lsb & w_p_att:
-                bonus += pack_score(r * 3, r * 6)
+            if lsb & wPAtt:
+                bonus += packScore(r * 3, r * 6)
             ahead = WHITE_AHEAD_RAY[sq]
-            stop_sq = sq + 8
-            if stop_sq < 64 and ((1 << stop_sq) & b_occ):
-                eg_b = (bonus + PACK_HALF) >> PACK_SHIFT
-                mg_b = bonus - (eg_b << PACK_SHIFT)
-                bonus = pack_score(mg_b >> 1, eg_b >> 1)
+            stopSq = sq + 8
+            if stopSq < 64 and ((1 << stopSq) & bOcc):
+                egB = (bonus + PACK_HALF) >> PACK_SHIFT
+                mgB = bonus - (egB << PACK_SHIFT)
+                bonus = packScore(mgB >> 1, egB >> 1)
             elif not (ahead & occ):
                 bonus += PASSED_FREE[r]
-                if not (ahead & b_all_att):
+                if not (ahead & bAllAtt):
                     bonus += PASSED_FREE[r] >> 1
                 # Rule of the Square: unstoppable passer when opponent has no pieces left
-                if b_np_cnt == 0 and bk_sq >= 0:
-                    pawn_dist = 7 - r - (1 if r == 1 else 0)
-                    if pawn_dist < CHEBYSHEV[bk_sq][56 | (sq & 7)] - 1:
-                        eg_extra += 440 + r * 35
+                if bNpCnt == 0 and bkSq >= 0:
+                    pawnDist = 7 - r - (1 if r == 1 else 0)
+                    if pawnDist < CHEBYSHEV[bkSq][56 | (sq & 7)] - 1:
+                        egExtra += 440 + r * 35
             behind = WHITE_BEHIND_RAY[sq]
             if behind & wr:
                 bonus += ROOK_BEHIND_PASS
             elif behind & br:
                 bonus -= ROOK_BEHIND_PASS
             total += bonus
-            if r >= 4 and wk_sq >= 0 and bk_sq >= 0 and stop_sq < 64:
-                eg_extra += (CHEBYSHEV[bk_sq][stop_sq] * 6 - CHEBYSHEV[wk_sq][stop_sq] * 3) * (r - 2)
+            if r >= 4 and wkSq >= 0 and bkSq >= 0 and stopSq < 64:
+                egExtra += (CHEBYSHEV[bkSq][stopSq] * 6 - CHEBYSHEV[wkSq][stopSq] * 3) * (r - 2)
 
-    if b_passed:
-        pp = b_passed
+    if bPassed:
+        pp = bPassed
         while pp:
             lsb = pp & -pp
             sq = lsb.bit_length() - 1
             pp ^= lsb
             r = 7 - (sq >> 3)
             bonus = PASSED_BONUS[r]
-            if lsb & b_p_att:
-                bonus += pack_score(r * 3, r * 6)
+            if lsb & bPAtt:
+                bonus += packScore(r * 3, r * 6)
             ahead = BLACK_AHEAD_RAY[sq]
-            stop_sq = sq - 8
-            if stop_sq >= 0 and ((1 << stop_sq) & w_occ):
-                eg_b = (bonus + PACK_HALF) >> PACK_SHIFT
-                mg_b = bonus - (eg_b << PACK_SHIFT)
-                bonus = pack_score(mg_b >> 1, eg_b >> 1)
+            stopSq = sq - 8
+            if stopSq >= 0 and ((1 << stopSq) & wOcc):
+                egB = (bonus + PACK_HALF) >> PACK_SHIFT
+                mgB = bonus - (egB << PACK_SHIFT)
+                bonus = packScore(mgB >> 1, egB >> 1)
             elif not (ahead & occ):
                 bonus += PASSED_FREE[r]
-                if not (ahead & w_all_att):
+                if not (ahead & wAllAtt):
                     bonus += PASSED_FREE[r] >> 1
-                if w_np_cnt == 0 and wk_sq >= 0:
-                    pawn_dist = 7 - r - (1 if r == 1 else 0)
-                    if pawn_dist < CHEBYSHEV[wk_sq][sq & 7] - 1:
-                        eg_extra -= 440 + r * 35
+                if wNpCnt == 0 and wkSq >= 0:
+                    pawnDist = 7 - r - (1 if r == 1 else 0)
+                    if pawnDist < CHEBYSHEV[wkSq][sq & 7] - 1:
+                        egExtra -= 440 + r * 35
             behind = BLACK_BEHIND_RAY[sq]
             if behind & br:
                 bonus += ROOK_BEHIND_PASS
             elif behind & wr:
                 bonus -= ROOK_BEHIND_PASS
             total -= bonus
-            if r >= 4 and wk_sq >= 0 and bk_sq >= 0 and stop_sq >= 0:
-                eg_extra -= (CHEBYSHEV[wk_sq][stop_sq] * 6 - CHEBYSHEV[bk_sq][stop_sq] * 3) * (r - 2)
+            if r >= 4 and wkSq >= 0 and bkSq >= 0 and stopSq >= 0:
+                egExtra -= (CHEBYSHEV[wkSq][stopSq] * 6 - CHEBYSHEV[bkSq][stopSq] * 3) * (r - 2)
 
     # Unpack accumulated (mg, eg) score
-    eg_base = (total + PACK_HALF) >> PACK_SHIFT
-    mg = total - (eg_base << PACK_SHIFT)
-    eg = eg_base + eg_extra
+    egBase = (total + PACK_HALF) >> PACK_SHIFT
+    mg = total - (egBase << PACK_SHIFT)
+    eg = egBase + egExtra
 
     # --- king safety (middlegame): pawn shield, open king files, pawn storms, attacker danger ---
     if phase >= 7:
-        if wk_sq >= 0:
-            wkf = wk_sq & 7
-            if wk_sq < 16:
+        if wkSq >= 0:
+            wkf = wkSq & 7
+            if wkSq < 16:
                 mg += (
-                    (wp & WHITE_SHIELD_NEAR[wk_sq]).bit_count() * 14
-                    + (wp & WHITE_SHIELD_FAR[wk_sq]).bit_count() * 6
+                    (wp & WHITE_SHIELD_NEAR[wkSq]).bit_count() * 14
+                    + (wp & WHITE_SHIELD_FAR[wkSq]).bit_count() * 6
                 )
-                w_no_p = KING_FILE_BITS[wkf] & ~wf
-                if w_no_p:
-                    open_near_w = (w_no_p & ~bf).bit_count()
-                    semi_near_w = (w_no_p & bf).bit_count()
-                    mg -= open_near_w * 20 + semi_near_w * 11
-                    if b_att_cnt >= 1:
-                        b_att_wt += open_near_w * 2 + semi_near_w
+                wNoP = KING_FILE_BITS[wkf] & ~wf
+                if wNoP:
+                    openNearW = (wNoP & ~bf).bit_count()
+                    semiNearW = (wNoP & bf).bit_count()
+                    mg -= openNearW * 20 + semiNearW * 11
+                    if bAttCnt >= 1:
+                        bAttWt += openNearW * 2 + semiNearW
                 # Opposite-side castling pawn storm penalty
-                if bk_sq >= 48 and abs(wkf - (bk_sq & 7)) >= 3:
+                if bkSq >= 48 and abs(wkf - (bkSq & 7)) >= 3:
                     mg -= (
-                        (bp & BLACK_STORM_4[wk_sq]).bit_count() * 8
-                        + (bp & BLACK_STORM_3[wk_sq]).bit_count() * 16
+                        (bp & BLACK_STORM_4[wkSq]).bit_count() * 8
+                        + (bp & BLACK_STORM_3[wkSq]).bit_count() * 16
                     )
             if 2 <= wkf <= 5 and phase >= 12:
-                if cr_bits & 1:
+                if crBits & 1:
                     mg += 12
-                elif wk_sq < 16:
+                elif wkSq < 16:
                     mg -= 16
 
-        if bk_sq >= 0:
-            bkf = bk_sq & 7
-            if bk_sq >= 48:
+        if bkSq >= 0:
+            bkf = bkSq & 7
+            if bkSq >= 48:
                 mg -= (
-                    (bp & BLACK_SHIELD_NEAR[bk_sq]).bit_count() * 14
-                    + (bp & BLACK_SHIELD_FAR[bk_sq]).bit_count() * 6
+                    (bp & BLACK_SHIELD_NEAR[bkSq]).bit_count() * 14
+                    + (bp & BLACK_SHIELD_FAR[bkSq]).bit_count() * 6
                 )
-                b_no_p = KING_FILE_BITS[bkf] & ~bf
-                if b_no_p:
-                    open_near_b = (b_no_p & ~wf).bit_count()
-                    semi_near_b = (b_no_p & wf).bit_count()
-                    mg += open_near_b * 20 + semi_near_b * 11
-                    if w_att_cnt >= 1:
-                        w_att_wt += open_near_b * 2 + semi_near_b
-                if 0 <= wk_sq < 16 and abs(bkf - (wk_sq & 7)) >= 3:
+                bNoP = KING_FILE_BITS[bkf] & ~bf
+                if bNoP:
+                    openNearB = (bNoP & ~wf).bit_count()
+                    semiNearB = (bNoP & wf).bit_count()
+                    mg += openNearB * 20 + semiNearB * 11
+                    if wAttCnt >= 1:
+                        wAttWt += openNearB * 2 + semiNearB
+                if 0 <= wkSq < 16 and abs(bkf - (wkSq & 7)) >= 3:
                     mg += (
-                        (wp & WHITE_STORM_5[bk_sq]).bit_count() * 8
-                        + (wp & WHITE_STORM_6[bk_sq]).bit_count() * 16
+                        (wp & WHITE_STORM_5[bkSq]).bit_count() * 8
+                        + (wp & WHITE_STORM_6[bkSq]).bit_count() * 16
                     )
             if 2 <= bkf <= 5 and phase >= 12:
-                if cr_bits & 2:
+                if crBits & 2:
                     mg -= 12
-                elif bk_sq >= 48:
+                elif bkSq >= 48:
                     mg += 16
 
-        if w_att_cnt >= 2:
-            dmg = KING_DANGER[w_att_wt if w_att_wt < 64 else 63]
-            mg += dmg if w_q_cnt else (dmg >> 1)
-        if b_att_cnt >= 2:
-            dmg = KING_DANGER[b_att_wt if b_att_wt < 64 else 63]
-            mg -= dmg if b_q_cnt else (dmg >> 1)
+        if wAttCnt >= 2:
+            dmg = KING_DANGER[wAttWt if wAttWt < 64 else 63]
+            mg += dmg if wQCnt else (dmg >> 1)
+        if bAttCnt >= 2:
+            dmg = KING_DANGER[bAttWt if bAttWt < 64 else 63]
+            mg -= dmg if bQCnt else (dmg >> 1)
 
     # --- endgame scaling, wrong-bishop fortresses, opposite bishops, and mop-up ---
-    if phase <= 6 and wk_sq >= 0 and bk_sq >= 0:
-        w_np_mat = w_n_cnt * 320 + w_b_cnt * 335 + w_r_cnt * 500 + w_q_cnt * 950
-        b_np_mat = b_n_cnt * 320 + b_b_cnt * 335 + b_r_cnt * 500 + b_q_cnt * 950
+    if phase <= 6 and wkSq >= 0 and bkSq >= 0:
+        wNpMat = wNCnt * 320 + wBCnt * 335 + wRCnt * 500 + wQCnt * 950
+        bNpMat = bNCnt * 320 + bBCnt * 335 + bRCnt * 500 + bQCnt * 950
 
         # Drawish pawnless endgames (single minor, two knights, or <= 1 minor advantage)
         if eg > 0 and not wp:
-            if w_np_mat <= 350:
+            if wNpMat <= 350:
                 eg = 0
                 mg = min(mg, 0)
-            elif w_n_cnt == 2 and w_np_mat == 640 and b_np_mat == 0 and not bp:
+            elif wNCnt == 2 and wNpMat == 640 and bNpMat == 0 and not bp:
                 eg >>= 3
-            elif w_np_mat - b_np_mat <= 350:
+            elif wNpMat - bNpMat <= 350:
                 eg >>= 1
         elif eg < 0 and not bp:
-            if b_np_mat <= 350:
+            if bNpMat <= 350:
                 eg = 0
                 mg = max(mg, 0)
-            elif b_n_cnt == 2 and b_np_mat == 640 and w_np_mat == 0 and not wp:
+            elif bNCnt == 2 and bNpMat == 640 and wNpMat == 0 and not wp:
                 eg = -((-eg) >> 3)
-            elif b_np_mat - w_np_mat <= 350:
+            elif bNpMat - wNpMat <= 350:
                 eg = -((-eg) >> 1)
 
         # Wrong-coloured bishop + rook-pawn corner fortress
-        if w_np_cnt == 1 and w_b_cnt == 1 and b_np_cnt == 0 and not bp and wp:
-            if not (wp & ~FILE_A) and not (wb & LIGHT_SQUARES) and CHEBYSHEV[bk_sq][56] <= 1:
+        if wNpCnt == 1 and wBCnt == 1 and bNpCnt == 0 and not bp and wp:
+            if not (wp & ~FILE_A) and not (wb & LIGHT_SQUARES) and CHEBYSHEV[bkSq][56] <= 1:
                 eg >>= 3
-            elif not (wp & ~FILE_H) and not (wb & DARK_SQUARES) and CHEBYSHEV[bk_sq][63] <= 1:
+            elif not (wp & ~FILE_H) and not (wb & DARK_SQUARES) and CHEBYSHEV[bkSq][63] <= 1:
                 eg >>= 3
-        elif b_np_cnt == 1 and b_b_cnt == 1 and w_np_cnt == 0 and not wp and bp:
-            if not (bp & ~FILE_A) and not (bb_b & DARK_SQUARES) and CHEBYSHEV[wk_sq][0] <= 1:
+        elif bNpCnt == 1 and bBCnt == 1 and wNpCnt == 0 and not wp and bp:
+            if not (bp & ~FILE_A) and not (blackBishops & DARK_SQUARES) and CHEBYSHEV[wkSq][0] <= 1:
                 eg = -((-eg) >> 3)
-            elif not (bp & ~FILE_H) and not (bb_b & LIGHT_SQUARES) and CHEBYSHEV[wk_sq][7] <= 1:
+            elif not (bp & ~FILE_H) and not (blackBishops & LIGHT_SQUARES) and CHEBYSHEV[wkSq][7] <= 1:
                 eg = -((-eg) >> 3)
 
         # Opposite-coloured bishops are strongly drawish
-        if w_b_cnt == 1 and b_b_cnt == 1 and w_n_cnt == 0 and b_n_cnt == 0 and w_q_cnt == 0 and b_q_cnt == 0:
-            if bool(wb & LIGHT_SQUARES) != bool(bb_b & LIGHT_SQUARES):
-                if w_r_cnt == 0 and b_r_cnt == 0:
+        if wBCnt == 1 and bBCnt == 1 and wNCnt == 0 and bNCnt == 0 and wQCnt == 0 and bQCnt == 0:
+            if bool(wb & LIGHT_SQUARES) != bool(blackBishops & LIGHT_SQUARES):
+                if wRCnt == 0 and bRCnt == 0:
                     eg = (eg * 52) // 100
-                elif w_r_cnt == b_r_cnt:
+                elif wRCnt == bRCnt:
                     eg = (eg * 76) // 100
 
         # Mop-up: drive enemy king to the edge (or bishop's corner in KBN vs K) and close in
-        if eg >= 250 and (wp or w_q_cnt or w_r_cnt or w_b_cnt >= 2 or (w_b_cnt and w_n_cnt)):
-            if not wp and not w_q_cnt and not w_r_cnt and w_b_cnt == 1 and w_n_cnt == 1 and b_np_cnt == 0:
-                cdist = CORNER_LIGHT[bk_sq] if (wb & LIGHT_SQUARES) else CORNER_DARK[bk_sq]
-                eg += (14 - cdist) * 18 + (7 - CHEBYSHEV[wk_sq][bk_sq]) * 10
+        if eg >= 250 and (wp or wQCnt or wRCnt or wBCnt >= 2 or (wBCnt and wNCnt)):
+            if not wp and not wQCnt and not wRCnt and wBCnt == 1 and wNCnt == 1 and bNpCnt == 0:
+                cdist = CORNER_LIGHT[bkSq] if (wb & LIGHT_SQUARES) else CORNER_DARK[bkSq]
+                eg += (14 - cdist) * 18 + (7 - CHEBYSHEV[wkSq][bkSq]) * 10
             else:
-                eg += CENTER_DIST[bk_sq] * 12 + (7 - CHEBYSHEV[wk_sq][bk_sq]) * 10
-        elif eg <= -250 and (bp or b_q_cnt or b_r_cnt or b_b_cnt >= 2 or (b_b_cnt and b_n_cnt)):
-            if not bp and not b_q_cnt and not b_r_cnt and b_b_cnt == 1 and b_n_cnt == 1 and w_np_cnt == 0:
-                cdist = CORNER_LIGHT[wk_sq] if (bb_b & LIGHT_SQUARES) else CORNER_DARK[wk_sq]
-                eg -= (14 - cdist) * 18 + (7 - CHEBYSHEV[wk_sq][bk_sq]) * 10
+                eg += CENTER_DIST[bkSq] * 12 + (7 - CHEBYSHEV[wkSq][bkSq]) * 10
+        elif eg <= -250 and (bp or bQCnt or bRCnt or bBCnt >= 2 or (bBCnt and bNCnt)):
+            if not bp and not bQCnt and not bRCnt and bBCnt == 1 and bNCnt == 1 and wNpCnt == 0:
+                cdist = CORNER_LIGHT[wkSq] if (blackBishops & LIGHT_SQUARES) else CORNER_DARK[wkSq]
+                eg -= (14 - cdist) * 18 + (7 - CHEBYSHEV[wkSq][bkSq]) * 10
             else:
-                eg -= CENTER_DIST[wk_sq] * 12 + (7 - CHEBYSHEV[wk_sq][bk_sq]) * 10
+                eg -= CENTER_DIST[wkSq] * 12 + (7 - CHEBYSHEV[wkSq][bkSq]) * 10
 
     # --- variant-specific terms (only active on non-standard boards) ---
     if not FAST_RULES:
@@ -1391,18 +1391,18 @@ def evaluate(board: chess.Board) -> int:
                 if d:
                     mg += d * (MAT_MG[pt] + 15)
                     eg += d * (MAT_EG[pt] + 10)
-        if IS_KOTH and wk_sq >= 0 and bk_sq >= 0:
-            mg += (CENTER_DIST[bk_sq] - CENTER_DIST[wk_sq]) * 24
-            eg += (CENTER_DIST[bk_sq] - CENTER_DIST[wk_sq]) * 30
+        if IS_KOTH and wkSq >= 0 and bkSq >= 0:
+            mg += (CENTER_DIST[bkSq] - CENTER_DIST[wkSq]) * 24
+            eg += (CENTER_DIST[bkSq] - CENTER_DIST[wkSq]) * 30
 
     if phase > 24:
         phase = 24
-    white_score = (mg * phase + eg * (24 - phase)) // 24
+    whiteScore = (mg * phase + eg * (24 - phase)) // 24
 
     if FAST_RULES:
-        EVAL_CACHE[e_idx] = (ekey, white_score)
+        EVAL_CACHE[eIdx] = (ekey, whiteScore)
 
-    score = white_score if turn else -white_score
+    score = whiteScore if turn else -whiteScore
     hmc = board.halfmove_clock
     if hmc >= 40 and score != 0:
         score = (score * (100 - hmc)) // 60 if hmc < 100 else 0
@@ -1410,205 +1410,205 @@ def evaluate(board: chess.Board) -> int:
 
 
 # ---------- move ordering and history tables ----------
-def record_quiet_cutoff(
+def recordQuietCutoff(
     turn: int,
     ply: int,
     depth: int,
-    prev_idx: int,
-    best_move: chess.Move,
-    best_pt: int,
-    quiets_tried: list,
+    prevIdx: int,
+    bestMove: chess.Move,
+    bestPt: int,
+    quietsTried: list,
 ) -> None:
     """Rewards the quiet move that caused a beta cutoff (killers, countermove, and gravity
     history) and penalises earlier quiet moves that failed to cut off."""
-    if ply < MAX_PLY and best_move != KILLERS[ply][0]:
+    if ply < MAX_PLY and bestMove != KILLERS[ply][0]:
         KILLERS[ply][1] = KILLERS[ply][0]
-        KILLERS[ply][0] = best_move
+        KILLERS[ply][0] = bestMove
 
-    if prev_idx >= 0:
-        COUNTERMOVE[prev_idx] = best_move
+    if prevIdx >= 0:
+        COUNTERMOVE[prevIdx] = bestMove
 
     bonus = min(450, depth * depth * 12)
-    h_side = HISTORY[turn]
-    p_side = PIECE_HISTORY[turn]
+    histSide = HISTORY[turn]
+    pieceHistSide = PIECE_HISTORY[turn]
 
-    tsq = best_move.to_square
-    h_idx = (best_move.from_square << 6) | tsq
-    hv = h_side[h_idx]
-    h_side[h_idx] = hv + bonus - (hv * bonus) // MAX_HIST
+    tsq = bestMove.to_square
+    hIdx = (bestMove.from_square << 6) | tsq
+    hv = histSide[hIdx]
+    histSide[hIdx] = hv + bonus - (hv * bonus) // MAX_HIST
 
-    pt_to = (best_pt - 1) * 64 + tsq if best_pt > 0 else tsq
-    pv = p_side[pt_to]
-    p_side[pt_to] = pv + bonus - (pv * bonus) // MAX_HIST
+    ptTo = (bestPt - 1) * 64 + tsq if bestPt > 0 else tsq
+    pv = pieceHistSide[ptTo]
+    pieceHistSide[ptTo] = pv + bonus - (pv * bonus) // MAX_HIST
 
-    cont_row = None
-    if prev_idx >= 0:
-        cont_row = CONT_HISTORY[prev_idx]
-        if cont_row is None:
-            cont_row = [0] * 384
-            CONT_HISTORY[prev_idx] = cont_row
-        TOUCHED_CONT.add(prev_idx)
-        cv = cont_row[pt_to]
-        cont_row[pt_to] = cv + bonus - (cv * bonus) // MAX_HIST
+    contRow = None
+    if prevIdx >= 0:
+        contRow = CONT_HISTORY[prevIdx]
+        if contRow is None:
+            contRow = [0] * 384
+            CONT_HISTORY[prevIdx] = contRow
+        TOUCHED_CONT.add(prevIdx)
+        cv = contRow[ptTo]
+        contRow[ptTo] = cv + bonus - (cv * bonus) // MAX_HIST
 
-    for qm, qpt in quiets_tried:
+    for qm, qpt in quietsTried:
         qtsq = qm.to_square
-        qh_idx = (qm.from_square << 6) | qtsq
-        qv = h_side[qh_idx]
-        h_side[qh_idx] = qv - bonus - (qv * bonus) // MAX_HIST
+        qhIdx = (qm.from_square << 6) | qtsq
+        qv = histSide[qhIdx]
+        histSide[qhIdx] = qv - bonus - (qv * bonus) // MAX_HIST
 
-        q_pt_to = (qpt - 1) * 64 + qtsq if qpt > 0 else qtsq
-        pqv = p_side[q_pt_to]
-        p_side[q_pt_to] = pqv - bonus - (pqv * bonus) // MAX_HIST
+        qPtTo = (qpt - 1) * 64 + qtsq if qpt > 0 else qtsq
+        pqv = pieceHistSide[qPtTo]
+        pieceHistSide[qPtTo] = pqv - bonus - (pqv * bonus) // MAX_HIST
 
-        if cont_row is not None:
-            cqv = cont_row[q_pt_to]
-            cont_row[q_pt_to] = cqv - bonus - (cqv * bonus) // MAX_HIST
+        if contRow is not None:
+            cqv = contRow[qPtTo]
+            contRow[qPtTo] = cqv - bonus - (cqv * bonus) // MAX_HIST
 
 
-def record_capture_cutoff(
+def recordCaptureCutoff(
     turn: int,
     depth: int,
-    best_pt: int,
-    best_to: int,
-    best_vic: int,
-    caps_tried: list,
+    bestPt: int,
+    bestTo: int,
+    bestVic: int,
+    capsTried: list,
 ) -> None:
     """Gravity history update for tactical captures."""
     bonus = min(400, depth * depth * 10)
-    c_side = CAPTURE_HISTORY[turn]
-    cidx = ((best_pt - 1) * 64 + best_to) * 7 + best_vic if best_pt > 0 else best_to * 7 + best_vic
-    cv = c_side[cidx]
-    c_side[cidx] = cv + bonus - (cv * bonus) // MAX_HIST
+    capHistSide = CAPTURE_HISTORY[turn]
+    cidx = ((bestPt - 1) * 64 + bestTo) * 7 + bestVic if bestPt > 0 else bestTo * 7 + bestVic
+    cv = capHistSide[cidx]
+    capHistSide[cidx] = cv + bonus - (cv * bonus) // MAX_HIST
 
-    for cpt, cto, cvic in caps_tried:
+    for cpt, cto, cvic in capsTried:
         idx = ((cpt - 1) * 64 + cto) * 7 + cvic if cpt > 0 else cto * 7 + cvic
-        v = c_side[idx]
-        c_side[idx] = v - bonus - (v * bonus) // MAX_HIST
+        v = capHistSide[idx]
+        capHistSide[idx] = v - bonus - (v * bonus) // MAX_HIST
 
 
-def ordered_moves(
+def orderedMoves(
     board: chess.Board,
     moves: list,
-    tt_move,
+    ttMove,
     ply: int,
-    prev_idx: int,
-    skip_tt: bool = False,
+    prevIdx: int,
+    skipTT: bool = False,
 ) -> list:
     """Orders legal moves best-first:
        TT move > good captures & queen promos > SEE>=0 captures > killers > countermove >
        quiet history (from-to + piece-to + continuation) > losing captures."""
     turn = board.turn
-    enemy_occ = board.occupied_co[not turn]
+    enemyOcc = board.occupied_co[not turn]
     pawns = board.pawns
     knights = board.knights
     bishops = board.bishops
     rooks = board.rooks
     queens = board.queens
-    ep_sq = board.ep_square
+    epSq = board.ep_square
 
-    h_side = HISTORY[turn]
-    p_side = PIECE_HISTORY[turn]
-    c_side = CAPTURE_HISTORY[turn]
-    cont_row = CONT_HISTORY[prev_idx] if prev_idx >= 0 else None
-    k1, k2 = KILLERS[ply] if ply < MAX_PLY else (None, None)
-    cm = COUNTERMOVE[prev_idx] if prev_idx >= 0 else None
-    see_val = SEE_VALUES
+    histSide = HISTORY[turn]
+    pieceHistSide = PIECE_HISTORY[turn]
+    capHistSide = CAPTURE_HISTORY[turn]
+    contRow = CONT_HISTORY[prevIdx] if prevIdx >= 0 else None
+    killer1, killer2 = KILLERS[ply] if ply < MAX_PLY else (None, None)
+    counterMove = COUNTERMOVE[prevIdx] if prevIdx >= 0 else None
+    seeVal = SEE_VALUES
 
     scored = []
     for m in moves:
-        if m == tt_move:
-            if skip_tt:
+        if m == ttMove:
+            if skipTT:
                 continue
-            from_sq = m.from_square
-            to_sq = m.to_square
-            from_bb = 1 << from_sq
-            to_bb = 1 << to_sq
+            fromSq = m.from_square
+            toSq = m.to_square
+            fromBb = 1 << fromSq
+            toBb = 1 << toSq
             att = m.drop if m.drop else (
-                1 if (pawns & from_bb) else (
-                    2 if (knights & from_bb) else (
-                        3 if (bishops & from_bb) else (
-                            4 if (rooks & from_bb) else (
-                                5 if (queens & from_bb) else 6
+                1 if (pawns & fromBb) else (
+                    2 if (knights & fromBb) else (
+                        3 if (bishops & fromBb) else (
+                            4 if (rooks & fromBb) else (
+                                5 if (queens & fromBb) else 6
                             )
                         )
                     )
                 )
             )
-            is_direct_cap = bool(to_bb & enemy_occ)
-            is_cap = is_direct_cap or (to_sq == ep_sq and m.drop is None and att == 1)
-            vic = piece_type_at_bb(board, to_bb) if is_direct_cap else (1 if is_cap else 0)
-            scored.append((10_000_000, (not is_cap) and (m.promotion is None), att, vic, m))
+            isDirectCap = bool(toBb & enemyOcc)
+            isCap = isDirectCap or (toSq == epSq and m.drop is None and att == 1)
+            vic = pieceTypeAtBb(board, toBb) if isDirectCap else (1 if isCap else 0)
+            scored.append((10_000_000, (not isCap) and (m.promotion is None), att, vic, m))
             continue
 
-        to_sq = m.to_square
-        from_sq = m.from_square
-        from_bb = 1 << from_sq
-        to_bb = 1 << to_sq
+        toSq = m.to_square
+        fromSq = m.from_square
+        fromBb = 1 << fromSq
+        toBb = 1 << toSq
 
         att = m.drop if m.drop else (
-            1 if (pawns & from_bb) else (
-                2 if (knights & from_bb) else (
-                    3 if (bishops & from_bb) else (
-                        4 if (rooks & from_bb) else (
-                            5 if (queens & from_bb) else 6
+            1 if (pawns & fromBb) else (
+                2 if (knights & fromBb) else (
+                    3 if (bishops & fromBb) else (
+                        4 if (rooks & fromBb) else (
+                            5 if (queens & fromBb) else 6
                         )
                     )
                 )
             )
         )
 
-        is_direct_cap = bool(to_bb & enemy_occ)
-        is_cap = is_direct_cap or (to_sq == ep_sq and m.drop is None and att == 1)
+        isDirectCap = bool(toBb & enemyOcc)
+        isCap = isDirectCap or (toSq == epSq and m.drop is None and att == 1)
         promo = m.promotion
 
-        if is_cap or promo is not None:
-            if is_direct_cap:
+        if isCap or promo is not None:
+            if isDirectCap:
                 vic = (
-                    1 if (pawns & to_bb) else (
-                        2 if (knights & to_bb) else (
-                            3 if (bishops & to_bb) else (
-                                4 if (rooks & to_bb) else (
-                                    5 if (queens & to_bb) else 6
+                    1 if (pawns & toBb) else (
+                        2 if (knights & toBb) else (
+                            3 if (bishops & toBb) else (
+                                4 if (rooks & toBb) else (
+                                    5 if (queens & toBb) else 6
                                 )
                             )
                         )
                     )
                 )
             else:
-                vic = 1 if is_cap else 0
+                vic = 1 if isCap else 0
 
-            cidx = ((att - 1) * 64 + to_sq) * 7 + vic
-            ch = c_side[cidx] >> 4
-            promo_bonus = (promo * 200) if promo else 0
-            mvv_lva = vic * 256 - att * 4 + promo_bonus + ch
+            cidx = ((att - 1) * 64 + toSq) * 7 + vic
+            ch = capHistSide[cidx] >> 4
+            promoBonus = (promo * 200) if promo else 0
+            mvvLva = vic * 256 - att * 4 + promoBonus + ch
 
-            if promo == chess.QUEEN or see_val[vic] >= see_val[att]:
-                scored.append((2_000_000 + mvv_lva, False, att, vic, m))
-            elif see_ge(board, m, 0):
-                scored.append((1_900_000 + mvv_lva, False, att, vic, m))
+            if promo == chess.QUEEN or seeVal[vic] >= seeVal[att]:
+                scored.append((2_000_000 + mvvLva, False, att, vic, m))
+            elif seeGe(board, m, 0):
+                scored.append((1_900_000 + mvvLva, False, att, vic, m))
             else:
-                scored.append((-500_000 + mvv_lva, False, att, vic, m))
+                scored.append((-500_000 + mvvLva, False, att, vic, m))
         else:
-            if m == k1:
+            if m == killer1:
                 scored.append((950_000, True, att, 0, m))
-            elif m == k2:
+            elif m == killer2:
                 scored.append((850_000, True, att, 0, m))
-            elif m == cm:
+            elif m == counterMove:
                 scored.append((750_000, True, att, 0, m))
             else:
-                pt_to = (att - 1) * 64 + to_sq
-                h_score = h_side[(from_sq << 6) | to_sq] + p_side[pt_to]
-                if cont_row is not None:
-                    h_score += cont_row[pt_to]
-                scored.append((h_score, True, att, 0, m))
+                ptTo = (att - 1) * 64 + toSq
+                hScore = histSide[(fromSq << 6) | toSq] + pieceHistSide[ptTo]
+                if contRow is not None:
+                    hScore += contRow[ptTo]
+                scored.append((hScore, True, att, 0, m))
 
     scored.sort(key=FIRST, reverse=True)
     return scored
 
 
 # ---------- transposition-table helpers ----------
-def score_to_tt(score: int, ply: int) -> int:
+def scoreToTT(score: int, ply: int) -> int:
     if score > MATE_BOUND:
         return score + ply
     if score < -MATE_BOUND:
@@ -1616,7 +1616,7 @@ def score_to_tt(score: int, ply: int) -> int:
     return score
 
 
-def score_from_tt(score: int, ply: int) -> int:
+def scoreFromTT(score: int, ply: int) -> int:
     if score > MATE_BOUND:
         return score - ply
     if score < -MATE_BOUND:
@@ -1631,7 +1631,7 @@ def quiesce(
     beta: int,
     ply: int = 0,
     qply: int = 0,
-    in_check: bool = False,
+    inCheck: bool = False,
 ) -> int:
     """Tactical leaf search: resolves captures, quiet queen promotions, and check evasions.
     Uses TT lookups, delta pruning, and real SEE to skip hopeless captures."""
@@ -1645,7 +1645,7 @@ def quiesce(
 
     if not FAST_RULES:
         if HAS_VARIANT_END and board.is_variant_end():
-            return variant_outcome_score(board, ply)
+            return variantOutcomeScore(board, ply)
         if CUSTOM_OUTCOME:
             out = board.outcome(claim_draw=False)
             if out is not None:
@@ -1653,113 +1653,113 @@ def quiesce(
                     return 0
                 return (MATE - ply) if out.winner == board.turn else (-MATE + ply)
 
-    pkey = position_key(board)
-    ep_sq = board.ep_square
-    tt_key = pkey if ep_sq is None else (pkey, ep_sq)
-    tt_idx = hash(tt_key) & TT_MASK
-    is_pv = (beta - alpha) > 1
-    req_depth = 0 if in_check else -1
+    pkey = positionKey(board)
+    epSq = board.ep_square
+    ttKey = pkey if epSq is None else (pkey, epSq)
+    ttIdx = hash(ttKey) & TT_MASK
+    isPv = (beta - alpha) > 1
+    reqDepth = 0 if inCheck else -1
 
-    tt_hit = False
-    tt_move = None
-    tt_flag = UPPER
-    tt_score = NO_EVAL
-    entry = TT[tt_idx]
-    if entry is not None and entry[0] == tt_key:
-        tt_hit = True
-        _, tt_depth, tt_flag, tt_score, tt_move, _ = entry
-        tt_score = score_from_tt(tt_score, ply)
-        if not is_pv and tt_depth >= req_depth:
-            if tt_flag == EXACT:
-                return tt_score
-            if tt_flag == LOWER and tt_score >= beta:
-                return tt_score
-            if tt_flag == UPPER and tt_score <= alpha:
-                return tt_score
+    ttHit = False
+    ttMove = None
+    ttFlag = UPPER
+    ttScore = NO_EVAL
+    entry = TT[ttIdx]
+    if entry is not None and entry[0] == ttKey:
+        ttHit = True
+        _, ttDepth, ttFlag, ttScore, ttMove, _ = entry
+        ttScore = scoreFromTT(ttScore, ply)
+        if not isPv and ttDepth >= reqDepth:
+            if ttFlag == EXACT:
+                return ttScore
+            if ttFlag == LOWER and ttScore >= beta:
+                return ttScore
+            if ttFlag == UPPER and ttScore <= alpha:
+                return ttScore
 
-    orig_alpha = alpha
+    origAlpha = alpha
 
     # When in check, standing pat is illegal: search all legal evasions
-    if in_check and qply < 6:
+    if inCheck and qply < 6:
         moves = list(board.legal_moves)
         if not moves:
-            return (-MATE + ply) if FAST_RULES else variant_outcome_score(board, ply)
+            return (-MATE + ply) if FAST_RULES else variantOutcomeScore(board, ply)
 
-        ordered = ordered_moves(board, moves, tt_move, ply, -1)
+        ordered = orderedMoves(board, moves, ttMove, ply, -1)
         best = -INF
-        best_m = ordered[0][4]
+        bestM = ordered[0][4]
         for _, _, _, _, m in ordered:
             board.push(m)
             try:
-                child_chk = board.is_check()
-                score = -quiesce(board, -beta, -alpha, ply + 1, qply + 1, child_chk)
+                childChk = board.is_check()
+                score = -quiesce(board, -beta, -alpha, ply + 1, qply + 1, childChk)
             finally:
                 board.pop()
             if score > best:
                 best = score
-                best_m = m
+                bestM = m
                 if score > alpha:
                     alpha = score
                     if alpha >= beta:
                         break
 
-        flag = UPPER if best <= orig_alpha else (LOWER if best >= beta else EXACT)
-        old = TT[tt_idx]
+        flag = UPPER if best <= origAlpha else (LOWER if best >= beta else EXACT)
+        old = TT[ttIdx]
         if old is None or old[5] < SEARCH_GEN or old[1] <= 0:
-            TT[tt_idx] = (tt_key, 0, flag, score_to_tt(best, ply), best_m, SEARCH_GEN)
+            TT[ttIdx] = (ttKey, 0, flag, scoreToTT(best, ply), bestM, SEARCH_GEN)
         return best
 
-    stand_pat = evaluate(board)
-    if tt_hit and not in_check:
+    standPat = evaluate(board)
+    if ttHit and not inCheck:
         if (
-            tt_flag == EXACT
-            or (tt_flag == LOWER and tt_score > stand_pat)
-            or (tt_flag == UPPER and tt_score < stand_pat)
+            ttFlag == EXACT
+            or (ttFlag == LOWER and ttScore > standPat)
+            or (ttFlag == UPPER and ttScore < standPat)
         ):
-            stand_pat = tt_score
+            standPat = ttScore
 
-    if stand_pat >= beta:
-        return stand_pat
-    if stand_pat > alpha:
-        alpha = stand_pat
+    if standPat >= beta:
+        return standPat
+    if standPat > alpha:
+        alpha = standPat
     if qply >= 10:
-        return stand_pat
+        return standPat
 
     turn = board.turn
     pawns = board.pawns
-    promo_rank = RANK_7 if turn else RANK_2
-    promo_pawns = pawns & board.occupied_co[turn] & promo_rank
+    promoRank = RANK_7 if turn else RANK_2
+    promoPawns = pawns & board.occupied_co[turn] & promoRank
 
     # Big delta pruning: even winning a queen cannot reach alpha
-    if USE_QPRUNE and FAST_RULES and not promo_pawns and stand_pat + 1060 < alpha:
-        return stand_pat
+    if USE_QPRUNE and FAST_RULES and not promoPawns and standPat + 1060 < alpha:
+        return standPat
 
     caps = list(board.generate_legal_captures())
-    if promo_pawns:
-        for m in board.generate_legal_moves(from_mask=promo_pawns, to_mask=~board.occupied):
+    if promoPawns:
+        for m in board.generate_legal_moves(from_mask=promoPawns, to_mask=~board.occupied):
             if m.promotion == chess.QUEEN:
                 caps.append(m)
 
     if not caps:
-        return stand_pat
+        return standPat
 
-    enemy_occ = board.occupied_co[not turn]
+    enemyOcc = board.occupied_co[not turn]
     knights = board.knights
     bishops = board.bishops
     rooks = board.rooks
     queens = board.queens
-    see_val = SEE_VALUES
+    seeVal = SEE_VALUES
 
-    scored_caps = []
+    scoredCaps = []
     for m in caps:
-        to_bb = 1 << m.to_square
-        if to_bb & enemy_occ:
+        toBb = 1 << m.to_square
+        if toBb & enemyOcc:
             vic = (
-                1 if (pawns & to_bb) else (
-                    2 if (knights & to_bb) else (
-                        3 if (bishops & to_bb) else (
-                            4 if (rooks & to_bb) else (
-                                5 if (queens & to_bb) else 6
+                1 if (pawns & toBb) else (
+                    2 if (knights & toBb) else (
+                        3 if (bishops & toBb) else (
+                            4 if (rooks & toBb) else (
+                                5 if (queens & toBb) else 6
                             )
                         )
                     )
@@ -1769,13 +1769,13 @@ def quiesce(
             vic = 1 if m.promotion is None else 0
 
         if m.drop is None:
-            from_bb = 1 << m.from_square
+            fromBb = 1 << m.from_square
             att = (
-                1 if (pawns & from_bb) else (
-                    2 if (knights & from_bb) else (
-                        3 if (bishops & from_bb) else (
-                            4 if (rooks & from_bb) else (
-                                5 if (queens & from_bb) else 6
+                1 if (pawns & fromBb) else (
+                    2 if (knights & fromBb) else (
+                        3 if (bishops & fromBb) else (
+                            4 if (rooks & fromBb) else (
+                                5 if (queens & fromBb) else 6
                             )
                         )
                     )
@@ -1785,42 +1785,42 @@ def quiesce(
             att = m.drop
 
         promo = m.promotion
-        order_key = (
-            1_000_000 if m == tt_move else (vic * 64 - att + (600 if promo == chess.QUEEN else 0))
+        orderKey = (
+            1_000_000 if m == ttMove else (vic * 64 - att + (600 if promo == chess.QUEEN else 0))
         )
-        scored_caps.append((order_key, vic, att, m))
-    scored_caps.sort(key=FIRST, reverse=True)
+        scoredCaps.append((orderKey, vic, att, m))
+    scoredCaps.sort(key=FIRST, reverse=True)
 
-    best = stand_pat
-    best_m = None
-    for _, vic, att, m in scored_caps:
+    best = standPat
+    bestM = None
+    for _, vic, att, m in scoredCaps:
         if USE_QPRUNE and m.promotion is None:
             # 1) Delta pruning: capturing this piece still leaves us below alpha
-            if FAST_RULES and stand_pat + see_val[vic] + 185 < alpha:
+            if FAST_RULES and standPat + seeVal[vic] + 185 < alpha:
                 continue
             # 2) Real SEE pruning: skip captures that lose material after recaptures
-            if see_val[vic] < see_val[att] and not see_ge(board, m, 0):
+            if seeVal[vic] < seeVal[att] and not seeGe(board, m, 0):
                 continue
 
         board.push(m)
         try:
-            child_chk = board.is_check()
-            score = -quiesce(board, -beta, -alpha, ply + 1, qply + 1, child_chk)
+            childChk = board.is_check()
+            score = -quiesce(board, -beta, -alpha, ply + 1, qply + 1, childChk)
         finally:
             board.pop()
 
         if score > best:
             best = score
-            best_m = m
+            bestM = m
             if score > alpha:
                 alpha = score
                 if alpha >= beta:
                     break
 
-    flag = UPPER if best <= orig_alpha else (LOWER if best >= beta else EXACT)
-    old = TT[tt_idx]
+    flag = UPPER if best <= origAlpha else (LOWER if best >= beta else EXACT)
+    old = TT[ttIdx]
     if old is None or old[5] < SEARCH_GEN or old[1] <= -1:
-        TT[tt_idx] = (tt_key, -1, flag, score_to_tt(best, ply), best_m, SEARCH_GEN)
+        TT[ttIdx] = (ttKey, -1, flag, scoreToTT(best, ply), bestM, SEARCH_GEN)
     return best
 
 
@@ -1831,10 +1831,10 @@ def negamax(
     alpha: int,
     beta: int,
     ply: int,
-    allow_null: bool = True,
-    in_check: bool = None,
-    prev_idx: int = -1,
-    excluded_move=None,
+    allowNull: bool = True,
+    inCheck: bool = None,
+    prevIdx: int = -1,
+    excludedMove=None,
 ) -> int:
     """Alpha-beta negamax with PVS, deferred TT-move search, forward pruning, and LMR."""
     global NODES
@@ -1842,8 +1842,8 @@ def negamax(
     if (NODES & 15) == 0 and time.perf_counter() >= DEADLINE:
         raise SearchTimeout
 
-    if in_check is None:
-        in_check = board.is_check()
+    if inCheck is None:
+        inCheck = board.is_check()
 
     # Mate distance pruning: no line can beat a mate already found closer to the root
     if ply > 0:
@@ -1857,13 +1857,13 @@ def negamax(
     if ply >= MAX_PLY - 1:
         return evaluate(board)
 
-    pkey = position_key(board)
+    pkey = positionKey(board)
 
     # Draw and variant-end checks
-    if ply > 0 and excluded_move is None:
+    if ply > 0 and excludedMove is None:
         if not FAST_RULES:
             if HAS_VARIANT_END and board.is_variant_end():
-                return variant_outcome_score(board, ply)
+                return variantOutcomeScore(board, ply)
             if CUSTOM_OUTCOME:
                 out = board.outcome(claim_draw=False)
                 if out is not None:
@@ -1875,14 +1875,14 @@ def negamax(
             return 0
 
         if board.halfmove_clock >= 100 or board.ply() >= 200:
-            if not in_check:
+            if not inCheck:
                 return 0
             if any(board.generate_legal_moves()):
                 return 0
-            return (-MATE + ply) if FAST_RULES else variant_outcome_score(board, ply)
+            return (-MATE + ply) if FAST_RULES else variantOutcomeScore(board, ply)
 
         # Fast insufficient material check (KvK, KvK+minor, same-coloured BvB)
-        if FAST_RULES and not in_check and not (board.pawns | board.rooks | board.queens):
+        if FAST_RULES and not inCheck and not (board.pawns | board.rooks | board.queens):
             minors = board.knights | board.bishops
             mc = minors.bit_count()
             if mc <= 1:
@@ -1891,210 +1891,210 @@ def negamax(
                 if not (board.bishops & LIGHT_SQUARES) or not (board.bishops & DARK_SQUARES):
                     return 0
 
-    if in_check and ply < EXT_LIMIT:
+    if inCheck and ply < EXT_LIMIT:
         depth += 1
 
     if depth <= 0:
-        return quiesce(board, alpha, beta, ply, 0, in_check)
+        return quiesce(board, alpha, beta, ply, 0, inCheck)
 
-    is_pv = (beta - alpha) > 1
-    ep_sq = board.ep_square
-    tt_key = pkey if ep_sq is None else (pkey, ep_sq)
-    tt_idx = hash(tt_key) & TT_MASK
+    isPv = (beta - alpha) > 1
+    epSq = board.ep_square
+    ttKey = pkey if epSq is None else (pkey, epSq)
+    ttIdx = hash(ttKey) & TT_MASK
 
     # --- transposition table lookup ---
-    tt_move = None
-    tt_depth = -2
-    tt_flag = UPPER
-    tt_score = NO_EVAL
-    if excluded_move is None:
-        entry = TT[tt_idx]
-        if entry is not None and entry[0] == tt_key:
-            _, tt_depth, tt_flag, tt_score, tt_move, _ = entry
-            tt_score = score_from_tt(tt_score, ply)
-            if not is_pv and tt_depth >= depth:
-                if tt_flag == EXACT:
-                    return tt_score
-                if tt_flag == LOWER and tt_score >= beta:
-                    return tt_score
-                if tt_flag == UPPER and tt_score <= alpha:
-                    return tt_score
+    ttMove = None
+    ttDepth = -2
+    ttFlag = UPPER
+    ttScore = NO_EVAL
+    if excludedMove is None:
+        entry = TT[ttIdx]
+        if entry is not None and entry[0] == ttKey:
+            _, ttDepth, ttFlag, ttScore, ttMove, _ = entry
+            ttScore = scoreFromTT(ttScore, ply)
+            if not isPv and ttDepth >= depth:
+                if ttFlag == EXACT:
+                    return ttScore
+                if ttFlag == LOWER and ttScore >= beta:
+                    return ttScore
+                if ttFlag == UPPER and ttScore <= alpha:
+                    return ttScore
 
         # Internal Iterative Reduction: without a TT move to guide ordering, search 1 ply shallower
-        if depth >= 4 and tt_move is None:
+        if depth >= 4 and ttMove is None:
             depth -= 1
 
     # --- static evaluation and forward pruning (non-PV, not in check) ---
-    static_eval = NO_EVAL
-    eval_score = NO_EVAL
+    staticEval = NO_EVAL
+    evalScore = NO_EVAL
     improving = False
 
-    if not in_check:
-        static_eval = evaluate(board)
-        EVAL_STACK[ply] = static_eval
+    if not inCheck:
+        staticEval = evaluate(board)
+        EVAL_STACK[ply] = staticEval
         if ply >= 2 and EVAL_STACK[ply - 2] != NO_EVAL:
-            improving = static_eval > EVAL_STACK[ply - 2]
+            improving = staticEval > EVAL_STACK[ply - 2]
 
         # Refine static eval using TT bound when available
-        eval_score = static_eval
-        if tt_score != NO_EVAL:
+        evalScore = staticEval
+        if ttScore != NO_EVAL:
             if (
-                tt_flag == EXACT
-                or (tt_flag == LOWER and tt_score > eval_score)
-                or (tt_flag == UPPER and tt_score < eval_score)
+                ttFlag == EXACT
+                or (ttFlag == LOWER and ttScore > evalScore)
+                or (ttFlag == UPPER and ttScore < evalScore)
             ):
-                eval_score = tt_score
+                evalScore = ttScore
 
-        if excluded_move is None and not is_pv and abs(beta) < MATE_BOUND:
+        if excludedMove is None and not isPv and abs(beta) < MATE_BOUND:
             if USE_FORWARD_PRUNE:
                 # 1) Reverse Futility Pruning: already far enough above beta near the leaves
-                if depth <= 4 and eval_score - (75 if improving else 92) * depth >= beta:
-                    return eval_score
+                if depth <= 4 and evalScore - (75 if improving else 92) * depth >= beta:
+                    return evalScore
 
                 # 2) Razoring: far below alpha near the leaves; confirm with quiescence
-                if depth <= 2 and eval_score + 240 + 140 * (depth - 1) <= alpha:
+                if depth <= 2 and evalScore + 240 + 140 * (depth - 1) <= alpha:
                     qscore = quiesce(board, alpha, beta, ply, 0, False)
                     if qscore <= alpha:
                         return qscore
 
             # 3) Adaptive Null-Move Pruning (with deep zugzwang verification)
-            if USE_NULL_MOVE and FAST_RULES and allow_null and depth >= 3 and eval_score >= beta:
-                my_occ = board.occupied_co[board.turn]
-                if my_occ & ~(board.pawns | board.kings):
-                    red = 2 + (depth >= 5) + min(2, (eval_score - beta) // 180)
+            if USE_NULL_MOVE and FAST_RULES and allowNull and depth >= 3 and evalScore >= beta:
+                myOcc = board.occupied_co[board.turn]
+                if myOcc & ~(board.pawns | board.kings):
+                    red = 2 + (depth >= 5) + min(2, (evalScore - beta) // 180)
                     if red > depth - 1:
                         red = depth - 1
                     board.push(chess.Move.null())
                     try:
-                        null_score = -negamax(
+                        nullScore = -negamax(
                             board, depth - 1 - red, -beta, -beta + 1, ply + 1, False, False, -1
                         )
                     finally:
                         board.pop()
-                    if null_score >= beta:
-                        if null_score >= MATE_BOUND:
-                            null_score = beta
+                    if nullScore >= beta:
+                        if nullScore >= MATE_BOUND:
+                            nullScore = beta
                         if depth < 10:
-                            return null_score
-                        v_score = negamax(
-                            board, depth - 1 - red, beta - 1, beta, ply, False, False, prev_idx
+                            return nullScore
+                        vScore = negamax(
+                            board, depth - 1 - red, beta - 1, beta, ply, False, False, prevIdx
                         )
-                        if v_score >= beta:
-                            return null_score
+                        if vScore >= beta:
+                            return nullScore
 
             # 4) ProbCut: if a winning capture already beats beta + margin at reduced depth, cut off
             if USE_PROBCUT and FAST_RULES and depth >= 5:
-                pb_beta = beta + 185
-                pb_depth = depth - 4
-                pb_thresh = max(1, pb_beta - static_eval)
+                pcBeta = beta + 185
+                pcDepth = depth - 4
+                pcThresh = max(1, pcBeta - staticEval)
                 for cm in board.generate_legal_captures():
                     if time.perf_counter() >= DEADLINE:
                         raise SearchTimeout
-                    if not see_ge(board, cm, pb_thresh):
+                    if not seeGe(board, cm, pcThresh):
                         continue
-                    c_att = piece_type_at_bb(board, 1 << cm.from_square)
-                    c_idx = (c_att - 1) * 64 + cm.to_square if c_att > 0 else -1
+                    cAtt = pieceTypeAtBb(board, 1 << cm.from_square)
+                    cIdx = (cAtt - 1) * 64 + cm.to_square if cAtt > 0 else -1
                     board.push(cm)
                     try:
-                        c_chk = board.is_check()
-                        pb_score = -quiesce(board, -pb_beta, -pb_beta + 1, ply + 1, 0, c_chk)
-                        if pb_score >= pb_beta:
-                            pb_score = -negamax(
-                                board, pb_depth, -pb_beta, -pb_beta + 1, ply + 1, True, c_chk, c_idx
+                        cChk = board.is_check()
+                        pcScore = -quiesce(board, -pcBeta, -pcBeta + 1, ply + 1, 0, cChk)
+                        if pcScore >= pcBeta:
+                            pcScore = -negamax(
+                                board, pcDepth, -pcBeta, -pcBeta + 1, ply + 1, True, cChk, cIdx
                             )
                     finally:
                         board.pop()
-                    if pb_score >= pb_beta:
-                        old = TT[tt_idx]
-                        if old is None or old[5] < SEARCH_GEN or pb_depth + 1 >= old[1]:
-                            TT[tt_idx] = (tt_key, pb_depth + 1, LOWER, pb_score, cm, SEARCH_GEN)
-                        return pb_score
+                    if pcScore >= pcBeta:
+                        old = TT[ttIdx]
+                        if old is None or old[5] < SEARCH_GEN or pcDepth + 1 >= old[1]:
+                            TT[ttIdx] = (ttKey, pcDepth + 1, LOWER, pcScore, cm, SEARCH_GEN)
+                        return pcScore
     else:
         EVAL_STACK[ply] = NO_EVAL
 
-    orig_alpha = alpha
-    best_score = -INF
-    best_move = None
-    moves_searched = 0
-    quiets_tried = []
-    caps_tried = []
-    searched_tt = False
+    origAlpha = alpha
+    bestScore = -INF
+    bestMove = None
+    movesSearched = 0
+    quietsTried = []
+    capsTried = []
+    searchedTT = False
 
     turn = board.turn
-    enemy_occ = board.occupied_co[not turn]
-    ek_bb = board.kings & enemy_occ
-    ek_sq = ek_bb.bit_length() - 1 if ek_bb else -1
-    k1, k2 = KILLERS[ply] if ply < MAX_PLY else (None, None)
-    cm_move = COUNTERMOVE[prev_idx] if prev_idx >= 0 else None
+    enemyOcc = board.occupied_co[not turn]
+    enemyKingBb = board.kings & enemyOcc
+    enemyKingSq = enemyKingBb.bit_length() - 1 if enemyKingBb else -1
+    killer1, killer2 = KILLERS[ply] if ply < MAX_PLY else (None, None)
+    counterMove = COUNTERMOVE[prevIdx] if prevIdx >= 0 else None
 
     PATH_COUNTS[pkey] = PATH_COUNTS.get(pkey, 0) + 1
     try:
         # --- fast path: search the TT move BEFORE generating all legal moves ---
-        if FAST_RULES and excluded_move is None and tt_move is not None and board.is_legal(tt_move):
-            searched_tt = True
-            t_from = tt_move.from_square
-            t_to = tt_move.to_square
-            t_from_bb = 1 << t_from
-            t_to_bb = 1 << t_to
-            t_att = piece_type_at_bb(board, t_from_bb)
-            t_direct_cap = bool(t_to_bb & enemy_occ)
-            t_is_cap = t_direct_cap or (t_to == ep_sq and t_att == 1)
-            t_is_quiet = (not t_is_cap) and (tt_move.promotion is None)
-            t_vic = piece_type_at_bb(board, t_to_bb) if t_direct_cap else (1 if t_is_cap else 0)
-            t_next_idx = (t_att - 1) * 64 + t_to if t_att > 0 else -1
+        if FAST_RULES and excludedMove is None and ttMove is not None and board.is_legal(ttMove):
+            searchedTT = True
+            ttFrom = ttMove.from_square
+            ttTo = ttMove.to_square
+            ttFromBb = 1 << ttFrom
+            ttToBb = 1 << ttTo
+            ttAtt = pieceTypeAtBb(board, ttFromBb)
+            ttDirectCap = bool(ttToBb & enemyOcc)
+            ttIsCap = ttDirectCap or (ttTo == epSq and ttAtt == 1)
+            ttIsQuiet = (not ttIsCap) and (ttMove.promotion is None)
+            ttVic = pieceTypeAtBb(board, ttToBb) if ttDirectCap else (1 if ttIsCap else 0)
+            ttNextIdx = (ttAtt - 1) * 64 + ttTo if ttAtt > 0 else -1
 
-            # Singular extension (and multi-cut): extend if no other move comes close to tt_move
+            # Singular extension (and multi-cut): extend if no other move comes close to ttMove
             ext = 0
             if (
                 USE_SINGULAR
                 and depth >= 6
                 and ply > 0
-                and tt_depth >= depth - 3
-                and tt_flag != UPPER
-                and abs(tt_score) < MATE_BOUND
+                and ttDepth >= depth - 3
+                and ttFlag != UPPER
+                and abs(ttScore) < MATE_BOUND
                 and ply < EXT_LIMIT
             ):
-                s_beta = max(-MATE_BOUND + 1, tt_score - 2 * depth)
-                s_depth = (depth - 1) >> 1
-                s_score = negamax(
-                    board, s_depth, s_beta - 1, s_beta, ply, False, in_check, prev_idx, tt_move
+                sBeta = max(-MATE_BOUND + 1, ttScore - 2 * depth)
+                sDepth = (depth - 1) >> 1
+                sScore = negamax(
+                    board, sDepth, sBeta - 1, sBeta, ply, False, inCheck, prevIdx, ttMove
                 )
-                if s_score < s_beta:
+                if sScore < sBeta:
                     ext = 1
-                elif s_beta >= beta:
-                    return s_beta
-            elif t_att == 1 and ply < EXT_LIMIT and ((t_to >= 48) if turn else (t_to < 16)):
+                elif sBeta >= beta:
+                    return sBeta
+            elif ttAtt == 1 and ply < EXT_LIMIT and ((ttTo >= 48) if turn else (ttTo < 16)):
                 ext = 1
 
-            board.push(tt_move)
+            board.push(ttMove)
             try:
-                child_chk = board.is_check()
+                childChk = board.is_check()
                 score = -negamax(
-                    board, depth - 1 + ext, -beta, -alpha, ply + 1, True, child_chk, t_next_idx
+                    board, depth - 1 + ext, -beta, -alpha, ply + 1, True, childChk, ttNextIdx
                 )
             finally:
                 board.pop()
 
-            moves_searched = 1
-            best_score = score
-            best_move = tt_move
+            movesSearched = 1
+            bestScore = score
+            bestMove = ttMove
 
             if score > alpha:
                 alpha = score
                 if alpha >= beta:
-                    if t_is_quiet:
-                        record_quiet_cutoff(turn, ply, depth, prev_idx, tt_move, t_att, quiets_tried)
-                    elif t_is_cap:
-                        record_capture_cutoff(turn, depth, t_att, t_to, t_vic, caps_tried)
-                    old = TT[tt_idx]
+                    if ttIsQuiet:
+                        recordQuietCutoff(turn, ply, depth, prevIdx, ttMove, ttAtt, quietsTried)
+                    elif ttIsCap:
+                        recordCaptureCutoff(turn, depth, ttAtt, ttTo, ttVic, capsTried)
+                    old = TT[ttIdx]
                     if old is None or old[5] < SEARCH_GEN or depth >= old[1] - 1:
-                        TT[tt_idx] = (tt_key, depth, LOWER, score_to_tt(score, ply), tt_move, SEARCH_GEN)
+                        TT[ttIdx] = (ttKey, depth, LOWER, scoreToTT(score, ply), ttMove, SEARCH_GEN)
                     return score
 
-            if t_is_quiet:
-                quiets_tried.append((tt_move, t_att))
-            elif t_is_cap:
-                caps_tried.append((t_att, t_to, t_vic))
+            if ttIsQuiet:
+                quietsTried.append((ttMove, ttAtt))
+            elif ttIsCap:
+                capsTried.append((ttAtt, ttTo, ttVic))
 
         if time.perf_counter() >= DEADLINE:
             raise SearchTimeout
@@ -2102,81 +2102,81 @@ def negamax(
         # --- full move generation and ordering ---
         moves = list(board.legal_moves)
         if not moves:
-            return (-MATE + ply) if (FAST_RULES and in_check) else (
-                0 if FAST_RULES else variant_outcome_score(board, ply)
+            return (-MATE + ply) if (FAST_RULES and inCheck) else (
+                0 if FAST_RULES else variantOutcomeScore(board, ply)
             )
 
-        ordered = ordered_moves(board, moves, tt_move, ply, prev_idx, skip_tt=searched_tt)
-        if best_move is None and ordered:
-            best_move = ordered[0][4]
+        ordered = orderedMoves(board, moves, ttMove, ply, prevIdx, skipTT=searchedTT)
+        if bestMove is None and ordered:
+            bestMove = ordered[0][4]
 
-        futility_ok = (
+        futilityOk = (
             USE_FORWARD_PRUNE
-            and not is_pv
-            and not in_check
+            and not isPv
+            and not inCheck
             and depth <= 3
             and abs(alpha) < MATE_BOUND
-            and eval_score != NO_EVAL
-            and eval_score + 125 * depth <= alpha
+            and evalScore != NO_EVAL
+            and evalScore + 125 * depth <= alpha
         )
-        lmp_limit = (
+        lmpLimit = (
             (5 + 3 * depth * depth)
-            if (USE_FORWARD_PRUNE and not is_pv and not in_check and depth <= 3)
+            if (USE_FORWARD_PRUNE and not isPv and not inCheck and depth <= 3)
             else 999
         )
-        see_cap_thresh = -90 * depth
-        see_quiet_thresh = -55 * depth * depth
-        h_side = HISTORY[turn]
-        p_side = PIECE_HISTORY[turn]
-        cont_row = CONT_HISTORY[prev_idx] if prev_idx >= 0 else None
+        seeCapThresh = -90 * depth
+        seeQuietThresh = -55 * depth * depth
+        histSide = HISTORY[turn]
+        pieceHistSide = PIECE_HISTORY[turn]
+        contRow = CONT_HISTORY[prevIdx] if prevIdx >= 0 else None
 
-        for m_ord_score, is_quiet, att, vic, m in ordered:
-            if m == excluded_move:
+        for mOrdScore, isQuiet, att, vic, m in ordered:
+            if m == excludedMove:
                 continue
 
-            to_sq = m.to_square
-            from_sq = m.from_square
-            is_pass_push = (att == 1) and ((to_sq >= 48) if turn else (to_sq < 16))
+            toSq = m.to_square
+            fromSq = m.from_square
+            isPassPush = (att == 1) and ((toSq >= 48) if turn else (toSq < 16))
 
             # Move-loop pruning: futility, LMP, and SEE pruning (never prune checks or 7th-rank pushes)
-            if USE_FORWARD_PRUNE and moves_searched > 0 and not is_pass_push:
-                if is_quiet:
-                    if m != k1 and m != k2 and m != cm_move:
-                        if (futility_ok or moves_searched >= lmp_limit) and not might_give_check(
-                            board, m, ek_sq
+            if USE_FORWARD_PRUNE and movesSearched > 0 and not isPassPush:
+                if isQuiet:
+                    if m != killer1 and m != killer2 and m != counterMove:
+                        if (futilityOk or movesSearched >= lmpLimit) and not mightGiveCheck(
+                            board, m, enemyKingSq
                         ):
                             continue
                         if (
                             FAST_RULES
-                            and not is_pv
-                            and not in_check
+                            and not isPv
+                            and not inCheck
                             and depth <= 2
-                            and not might_give_check(board, m, ek_sq)
-                            and not see_ge(board, m, see_quiet_thresh)
+                            and not mightGiveCheck(board, m, enemyKingSq)
+                            and not seeGe(board, m, seeQuietThresh)
                         ):
                             continue
                 elif (
                     FAST_RULES
-                    and not is_pv
-                    and not in_check
+                    and not isPv
+                    and not inCheck
                     and depth <= 4
                     and m.promotion is None
-                    and m_ord_score < 0
-                    and not might_give_check(board, m, ek_sq)
-                    and not see_ge(board, m, see_cap_thresh)
+                    and mOrdScore < 0
+                    and not mightGiveCheck(board, m, enemyKingSq)
+                    and not seeGe(board, m, seeCapThresh)
                 ):
                     continue
 
-            next_idx = (att - 1) * 64 + to_sq if att > 0 else -1
-            ext = 1 if (is_pass_push and ply < EXT_LIMIT) else 0
+            nextIdx = (att - 1) * 64 + toSq if att > 0 else -1
+            ext = 1 if (isPassPush and ply < EXT_LIMIT) else 0
 
             board.push(m)
             try:
-                gives_check = board.is_check()
+                givesCheck = board.is_check()
 
-                if moves_searched == 0 or not USE_PVS:
+                if movesSearched == 0 or not USE_PVS:
                     score = -negamax(
-                        board, depth - 1 + ext, -beta, -alpha, ply + 1, True, gives_check, next_idx
+                        board, depth - 1 + ext, -beta, -alpha, ply + 1, True, givesCheck, nextIdx
                     )
                 else:
                     # Logarithmic, history-modulated Late-Move Reductions
@@ -2184,31 +2184,31 @@ def negamax(
                     if (
                         USE_LMR
                         and depth >= 3
-                        and moves_searched >= (4 if is_pv else 2)
-                        and not in_check
-                        and not gives_check
-                        and not is_pass_push
+                        and movesSearched >= (4 if isPv else 2)
+                        and not inCheck
+                        and not givesCheck
+                        and not isPassPush
                     ):
-                        if is_quiet:
+                        if isQuiet:
                             red = LMR_TABLE[depth if depth < 32 else 31][
-                                moves_searched if moves_searched < 64 else 63
+                                movesSearched if movesSearched < 64 else 63
                             ]
-                            if is_pv:
+                            if isPv:
                                 red -= 1
-                            if m == k1 or m == k2 or m == cm_move:
+                            if m == killer1 or m == killer2 or m == counterMove:
                                 red -= 1
                             if not improving:
                                 red += 1
-                            pt_to = (att - 1) * 64 + to_sq
-                            hist_v = h_side[(from_sq << 6) | to_sq] + p_side[pt_to] + (
-                                cont_row[pt_to] if cont_row is not None else 0
+                            ptTo = (att - 1) * 64 + toSq
+                            histV = histSide[(fromSq << 6) | toSq] + pieceHistSide[ptTo] + (
+                                contRow[ptTo] if contRow is not None else 0
                             )
-                            if hist_v > 3500:
+                            if histV > 3500:
                                 red -= 1
-                            elif hist_v < -3500:
+                            elif histV < -3500:
                                 red += 1
-                        elif m_ord_score < 0 and m.promotion is None:
-                            red = 1 + (depth >= 6 and moves_searched >= 6)
+                        elif mOrdScore < 0 and m.promotion is None:
+                            red = 1 + (depth >= 6 and movesSearched >= 6)
 
                         if red < 0:
                             red = 0
@@ -2218,7 +2218,7 @@ def negamax(
                     # 1) Reduced null-window search
                     if red > 0:
                         score = -negamax(
-                            board, depth - 1 - red, -alpha - 1, -alpha, ply + 1, True, gives_check, next_idx
+                            board, depth - 1 - red, -alpha - 1, -alpha, ply + 1, True, givesCheck, nextIdx
                         )
                     else:
                         score = alpha + 1
@@ -2226,35 +2226,35 @@ def negamax(
                     # 2) Full-depth null-window search if unreduced or if reduced search beat alpha
                     if score > alpha:
                         score = -negamax(
-                            board, depth - 1 + ext, -alpha - 1, -alpha, ply + 1, True, gives_check, next_idx
+                            board, depth - 1 + ext, -alpha - 1, -alpha, ply + 1, True, givesCheck, nextIdx
                         )
                         # 3) Full-window re-search on PV nodes if it really sits inside (alpha, beta)
-                        if alpha < score < beta and is_pv:
+                        if alpha < score < beta and isPv:
                             score = -negamax(
-                                board, depth - 1 + ext, -beta, -alpha, ply + 1, True, gives_check, next_idx
+                                board, depth - 1 + ext, -beta, -alpha, ply + 1, True, givesCheck, nextIdx
                             )
             finally:
                 board.pop()
 
-            moves_searched += 1
+            movesSearched += 1
 
-            if score > best_score:
-                best_score = score
-                best_move = m
+            if score > bestScore:
+                bestScore = score
+                bestMove = m
                 if score > alpha:
                     alpha = score
                     if alpha >= beta:
-                        if excluded_move is None:
-                            if is_quiet:
-                                record_quiet_cutoff(turn, ply, depth, prev_idx, m, att, quiets_tried)
+                        if excludedMove is None:
+                            if isQuiet:
+                                recordQuietCutoff(turn, ply, depth, prevIdx, m, att, quietsTried)
                             elif m.promotion is None:
-                                record_capture_cutoff(turn, depth, att, to_sq, vic, caps_tried)
+                                recordCaptureCutoff(turn, depth, att, toSq, vic, capsTried)
                         break
 
-            if is_quiet:
-                quiets_tried.append((m, att))
+            if isQuiet:
+                quietsTried.append((m, att))
             elif m.promotion is None:
-                caps_tried.append((att, to_sq, vic))
+                capsTried.append((att, toSq, vic))
     finally:
         cnt = PATH_COUNTS[pkey] - 1
         if cnt <= 0:
@@ -2262,78 +2262,78 @@ def negamax(
         else:
             PATH_COUNTS[pkey] = cnt
 
-    if excluded_move is not None:
-        return best_score
+    if excludedMove is not None:
+        return bestScore
 
     # --- store result in fixed-size TT (prefer newer generation or deeper search) ---
-    flag = UPPER if best_score <= orig_alpha else (LOWER if best_score >= beta else EXACT)
-    old = TT[tt_idx]
+    flag = UPPER if bestScore <= origAlpha else (LOWER if bestScore >= beta else EXACT)
+    old = TT[ttIdx]
     if (
         old is None
         or old[5] < SEARCH_GEN
         or depth >= old[1] - 1
-        or (old[0] == tt_key and flag == EXACT)
+        or (old[0] == ttKey and flag == EXACT)
     ):
-        TT[tt_idx] = (tt_key, depth, flag, score_to_tt(best_score, ply), best_move, SEARCH_GEN)
+        TT[ttIdx] = (ttKey, depth, flag, scoreToTT(bestScore, ply), bestMove, SEARCH_GEN)
 
-    return best_score
+    return bestScore
 
 
 # ---------- root search and entry point ----------
-def search_root(
+def searchRoot(
     board: chess.Board,
-    root_moves: list,
+    rootMoves: list,
     depth: int,
     alpha: int,
     beta: int,
-    in_check: bool,
-    best_holder: list,
+    inCheck: bool,
+    bestHolder: list,
 ) -> tuple:
-    pkey = position_key(board)
-    EVAL_STACK[0] = NO_EVAL if in_check else evaluate(board)
+    pkey = positionKey(board)
+    EVAL_STACK[0] = NO_EVAL if inCheck else evaluate(board)
 
-    orig_alpha = alpha
-    best_score = -INF
-    best_move = root_moves[0]
-    move_scores = []
+    origAlpha = alpha
+    bestScore = -INF
+    bestMove = rootMoves[0]
+    moveScores = []
 
     PATH_COUNTS[pkey] = PATH_COUNTS.get(pkey, 0) + 1
     try:
-        for idx, m in enumerate(root_moves):
+        for idx, m in enumerate(rootMoves):
             if (idx > 0 or depth > 1) and time.perf_counter() >= DEADLINE:
                 raise SearchTimeout
 
-            att = m.drop if m.drop else piece_type_at_bb(board, 1 << m.from_square)
-            next_idx = (att - 1) * 64 + m.to_square if att > 0 else -1
+            att = m.drop if m.drop else pieceTypeAtBb(board, 1 << m.from_square)
+            nextIdx = (att - 1) * 64 + m.to_square if att > 0 else -1
 
             board.push(m)
             try:
-                gives_check = board.is_check()
+                givesCheck = board.is_check()
                 if idx == 0 or not USE_PVS:
-                    score = -negamax(board, depth - 1, -beta, -alpha, 1, True, gives_check, next_idx)
+                    score = -negamax(board, depth - 1, -beta, -alpha, 1, True, givesCheck, nextIdx)
                 else:
-                    score = -negamax(board, depth - 1, -alpha - 1, -alpha, 1, True, gives_check, next_idx)
+                    score = -negamax(board, depth - 1, -alpha - 1, -alpha, 1, True, givesCheck, nextIdx)
                     if alpha < score < beta:
-                        score = -negamax(board, depth - 1, -beta, -alpha, 1, True, gives_check, next_idx)
+                        score = -negamax(board, depth - 1, -beta, -alpha, 1, True, givesCheck, nextIdx)
             finally:
                 board.pop()
 
-            move_scores.append((score, m))
+            moveScores.append((score, m))
             if idx == 0:
-                best_score = score
-                best_move = m
-                best_holder[0] = m
-                best_holder[1] = score
-                best_holder[2] = True
+                bestScore = score
+                bestMove = m
+                bestHolder[0] = m
+                bestHolder[1] = score
+                bestHolder[2] = True
                 if score > alpha:
                     alpha = score
                     if alpha >= beta:
                         break
-            elif score > best_score:
-                best_score = score
-                best_move = m
-                best_holder[0] = m
-                best_holder[1] = score
+            elif score > bestScore:
+                bestScore = score
+                bestMove = m
+                bestHolder[0] = m
+                bestHolder[1] = score
                 if score > alpha:
                     alpha = score
                     if alpha >= beta:
@@ -2345,12 +2345,12 @@ def search_root(
         else:
             PATH_COUNTS[pkey] = cnt
 
-    ep_sq = board.ep_square
-    tt_key = pkey if ep_sq is None else (pkey, ep_sq)
-    flag = UPPER if best_score <= orig_alpha else (LOWER if best_score >= beta else EXACT)
-    TT[hash(tt_key) & TT_MASK] = (tt_key, depth, flag, best_score, best_move, SEARCH_GEN)
+    epSq = board.ep_square
+    ttKey = pkey if epSq is None else (pkey, epSq)
+    flag = UPPER if bestScore <= origAlpha else (LOWER if bestScore >= beta else EXACT)
+    TT[hash(ttKey) & TT_MASK] = (ttKey, depth, flag, bestScore, bestMove, SEARCH_GEN)
 
-    return best_score, best_move, move_scores
+    return bestScore, bestMove, moveScores
 
 
 def get_move(board: chess.Board, time_limit: float) -> chess.Move:
@@ -2358,11 +2358,11 @@ def get_move(board: chess.Board, time_limit: float) -> chess.Move:
     global FAST_RULES, HAS_VARIANT_END, CUSTOM_OUTCOME
     global HAS_REM_CHECKS, HAS_POCKETS, IS_KOTH
 
-    start_time = time.perf_counter()
+    startTime = time.perf_counter()
 
-    legal_moves = list(board.legal_moves)
-    if len(legal_moves) == 1:
-        return legal_moves[0]
+    legalMoves = list(board.legal_moves)
+    if len(legalMoves) == 1:
+        return legalMoves[0]
 
     # Detect standard Chess/Chess960 vs custom variant board automatically
     btype = type(board)
@@ -2384,8 +2384,8 @@ def get_move(board: chess.Board, time_limit: float) -> chess.Move:
         IS_KOTH = False
 
     # Hard deadline leaves safety margin for the arena clock
-    hard_budget = max(MIN_TIME_BUDGET, min(time_limit * TIME_FRACTION, time_limit - TIME_MARGIN))
-    DEADLINE = start_time + hard_budget
+    hardBudget = max(MIN_TIME_BUDGET, min(time_limit * TIME_FRACTION, time_limit - TIME_MARGIN))
+    DEADLINE = startTime + hardBudget
 
     # Age TT generation and decay history tables (retains ordering memory across moves)
     SEARCH_GEN += 1
@@ -2411,63 +2411,63 @@ def get_move(board: chess.Board, time_limit: float) -> chess.Move:
 
     # Populate repetition counts from reversible game history
     PATH_COUNTS.clear()
-    n_rev = min(board.halfmove_clock, len(board.move_stack))
-    if n_rev > 0:
+    nRev = min(board.halfmove_clock, len(board.move_stack))
+    if nRev > 0:
         popped = []
         try:
-            for _ in range(n_rev):
+            for _ in range(nRev):
                 popped.append(board.pop())
-                pk = position_key(board)
+                pk = positionKey(board)
                 PATH_COUNTS[pk] = PATH_COUNTS.get(pk, 0) + 1
         finally:
             for m in reversed(popped):
                 board.push(m)
 
     # Order root moves using TT move + SEE/MVV-LVA + history
-    root_pkey = position_key(board)
-    root_tt_key = root_pkey if board.ep_square is None else (root_pkey, board.ep_square)
-    tt_entry = TT[hash(root_tt_key) & TT_MASK]
-    tt_move = tt_entry[4] if (tt_entry is not None and tt_entry[0] == root_tt_key) else None
+    rootPkey = positionKey(board)
+    rootTTKey = rootPkey if board.ep_square is None else (rootPkey, board.ep_square)
+    ttEntry = TT[hash(rootTTKey) & TT_MASK]
+    ttMove = ttEntry[4] if (ttEntry is not None and ttEntry[0] == rootTTKey) else None
 
-    ordered_root = ordered_moves(board, legal_moves, tt_move, 0, -1)
-    root_moves = [m for _, _, _, _, m in ordered_root]
+    orderedRoot = orderedMoves(board, legalMoves, ttMove, 0, -1)
+    rootMoves = [m for _, _, _, _, m in orderedRoot]
 
-    best_move = root_moves[0]
-    best_score = 0
-    prev_best_move = None
-    prev_best_score = 0
-    root_in_check = board.is_check()
-    root_stack_len = len(board.move_stack)
-    max_iter_depth = min(MAX_DEPTH, MAX_PLY - 4)
+    bestMove = rootMoves[0]
+    bestScore = 0
+    prevBestMove = None
+    prevBestScore = 0
+    rootInCheck = board.is_check()
+    rootStackLen = len(board.move_stack)
+    maxIterDepth = min(MAX_DEPTH, MAX_PLY - 4)
 
     # Iterative deepening with aspiration windows and volatility-aware soft time cutoff
-    for depth in range(1, max_iter_depth + 1):
+    for depth in range(1, maxIterDepth + 1):
         if depth > 1:
-            volatile = (best_move != prev_best_move) or (
-                depth >= 3 and best_score < prev_best_score - 35
+            volatile = (bestMove != prevBestMove) or (
+                depth >= 3 and bestScore < prevBestScore - 35
             )
-            soft_ratio = 0.76 if volatile else 0.58
-            if time.perf_counter() >= start_time + hard_budget * soft_ratio:
+            softRatio = 0.76 if volatile else 0.58
+            if time.perf_counter() >= startTime + hardBudget * softRatio:
                 break
 
         EXT_LIMIT = min(MAX_PLY - 6, depth * 2 + 2)
-        partial_best = [None, -INF, False]
+        partialBest = [None, -INF, False]
 
         try:
-            if not USE_ASPIRATION or depth < 4 or abs(best_score) >= MATE_BOUND:
-                score, move, move_scores = search_root(
-                    board, root_moves, depth, -INF, INF, root_in_check, partial_best
+            if not USE_ASPIRATION or depth < 4 or abs(bestScore) >= MATE_BOUND:
+                score, move, moveScores = searchRoot(
+                    board, rootMoves, depth, -INF, INF, rootInCheck, partialBest
                 )
             else:
                 delta = 30
-                alpha = max(-INF, best_score - delta)
-                beta = min(INF, best_score + delta)
+                alpha = max(-INF, bestScore - delta)
+                beta = min(INF, bestScore + delta)
                 while True:
                     if time.perf_counter() >= DEADLINE:
                         raise SearchTimeout
-                    partial_best = [None, -INF, False]
-                    score, move, move_scores = search_root(
-                        board, root_moves, depth, alpha, beta, root_in_check, partial_best
+                    partialBest = [None, -INF, False]
+                    score, move, moveScores = searchRoot(
+                        board, rootMoves, depth, alpha, beta, rootInCheck, partialBest
                     )
                     if score <= alpha:
                         beta = (alpha + beta) >> 1
@@ -2476,10 +2476,10 @@ def get_move(board: chess.Board, time_limit: float) -> chess.Move:
                         if delta > 450:
                             alpha = -INF
                     elif score >= beta:
-                        best_move = move
-                        if move in root_moves:
-                            root_moves.remove(move)
-                            root_moves.insert(0, move)
+                        bestMove = move
+                        if move in rootMoves:
+                            rootMoves.remove(move)
+                            rootMoves.insert(0, move)
                         beta = min(INF, score + delta)
                         delta += delta >> 1
                         if delta > 450:
@@ -2487,28 +2487,28 @@ def get_move(board: chess.Board, time_limit: float) -> chess.Move:
                     else:
                         break
 
-            prev_best_move = best_move
-            prev_best_score = best_score
-            best_move = move
-            best_score = score
+            prevBestMove = bestMove
+            prevBestScore = bestScore
+            bestMove = move
+            bestScore = score
 
-            score_map = {m: s for s, m in move_scores}
-            root_moves.sort(
-                key=lambda m: (1 if m == best_move else 0, score_map.get(m, -INF - 1)),
+            scoreMap = {m: s for s, m in moveScores}
+            rootMoves.sort(
+                key=lambda m: (1 if m == bestMove else 0, scoreMap.get(m, -INF - 1)),
                 reverse=True,
             )
 
-            if best_score >= MATE - depth - 1:
+            if bestScore >= MATE - depth - 1:
                 break
 
         except SearchTimeout:
-            while len(board.move_stack) > root_stack_len:
+            while len(board.move_stack) > rootStackLen:
                 board.pop()
-            if partial_best[0] is not None:
-                if depth == 1 or (partial_best[2] and partial_best[0] != best_move):
-                    best_move = partial_best[0]
+            if partialBest[0] is not None:
+                if depth == 1 or (partialBest[2] and partialBest[0] != bestMove):
+                    bestMove = partialBest[0]
             break
 
-    if best_move not in legal_moves:
-        best_move = legal_moves[0]
-    return best_move
+    if bestMove not in legalMoves:
+        bestMove = legalMoves[0]
+    return bestMove

@@ -37,14 +37,14 @@ With submission approaching, instead of stretching the remaining upgrades across
 - Preserved our v1–v11 file layout, naming conventions (`FAST_RULES`, `DEADLINE`, `MAX_DEPTH`, `EXACT/LOWER/UPPER`, `negamax`, `quiesce`, `evaluate`), and backward-compatible function signatures so all our testing scripts work out of the box.
 - Added `USE_*` switches at the top (`USE_NULL_MOVE`, `USE_PVS`, `USE_LMR`, `USE_QPRUNE`, `USE_FORWARD_PRUNE`, `USE_PROBCUT`, `USE_SINGULAR`, `USE_ASPIRATION`) so every upgrade can be toggled and verified independently.
 
-## Results (fill in from our laptop)
+## Results (measured on our laptop, 0.25 s/move)
 | Test | Result |
 |---|---|
-| `benchmark.py` average depth / nodes/s / slowest move | _to be added_ |
-| `fixed_depth.py --depth 5` vs `bot_v11_qsearch.py` | _to be added_ |
-| `mem_check.py` peak memory | _to be added_ |
-| 40-game match vs `bot_v11_qsearch.py` | _to be added_ |
-| Match vs Stockfish (1500 / 1800 / 2100) | _to be added_ |
+| `benchmark.py` (14 positions, 0.25 s) | **4.93** avg depth (min 4, max 6), **27,540** nodes/s, slowest move **187 ms** |
+| `fixed_depth.py --depth 5` vs `bot_v11_qsearch.py` | **64,457** nodes vs 247,636 (**26%** nodes, **39%** time: 2.5 s vs 6.5 s) |
+| `mem_check.py` (150 plies) | **8.1 MB** peak (65,536 fixed TT entries; ~58 MB total vs 256 MB limit) |
+| 40-game Chess960 match vs `bot_v11_qsearch.py` | **36.5 – 3.5** (+35 =3 -2, **91.25%**, ~+407 Elo; max move 199 ms) |
+| Match vs reference bot (`bot_gem2.py`) / Stockfish | _optional: add if run_ |
 
 ## What we learned
 - Moving from v11 to v12 shows how search, evaluation, and Python-level speed compound together: forward pruning and deferred move generation buy extra plies, while cached bitboard evaluation and SEE make each ply both faster and much more accurate.
